@@ -1,0 +1,205 @@
+/**
+ * 桌子页的局面：把结算结果、座位排行榜、名册和今天已出手的榜拼成页面要显示的样子。纯函数，不碰网络。
+ * 礼物怎么抽、日期怎么算、人数上限都直接用 game/（和夜里结算同一份代码），这里不重写任何规则。
+ */
+import {
+  CATALOG,
+  FINAL_DAY,
+  MAX_STEALS,
+  MIN_PLAYERS,
+  addDays,
+  dailyGift,
+  giftInstanceId,
+  joinGift,
+  localDay,
+  seatLimit,
+  type Gift,
+  type HeldGift,
+  type TableState,
+} from '../game/index.ts';
+import { SEAT_EPOCH } from '../settle/adapter.ts';
+
+export { SEAT_EPOCH };
+
+/** 座位榜、已出手榜的一行（访客看到的：没有玩家编号，只有名字、分数、是不是自己） */
+export interface BoardRow {
+  name: string;
+  score: number;
+  me?: boolean;
+}
+
+export interface SeatView {
+  /** 玩家编号（结算里的 entry）；名册里对不上的（还没结算、自己又没入座的围观者看不到）是 null */
+  entry: string | null;
+  name: string;
+  /** 入座时刻（座位榜的分数，秒，相对 SEAT_EPOCH） */
+  secs: number;
+  me: boolean;
+  /** 手里那件；不知道（entry 不明且还没结算过）是 null */
+  gift: HeldGift | null;
+  /** 今天这个座位还没拆的那件（清单 id）；已出手、不在出手阶段、不知道 entry 时为 null */
+  today: string | null;
+  /** 今天已出手 */
+  moved: boolean;
+}
+
+export type Phase =
+  /** 正常：今天可以拆或抢 */
+  | 'open'
+  /** 不到 MIN_PLAYERS 人：等人 */
+  | 'waiting'
+  /** 当地已过半夜，昨晚还没结算出来 */
+  | 'counting'
+  /** 平安夜结算完了，最终结果 */
+  | 'final';
+
+export interface TableView {
+  table: string;
+  tz: string;
+  /** 桌子当地今天 YYYYMMDD */
+  today: string;
+  /** 第几天（建桌那天是第 1 天） */
+  dayNo: number;
+  phase: Phase;
+  limit: number;
+  seats: SeatView[];
+  /** 座位榜上坐不进来的（超出人数上限） */
+  overflow: SeatView[];
+  me: SeatView | null;
+  movedCount: number;
+  state: TableState | null;
+}
+
+/** 名册（选择统计 k:<桌号>-seats 的 roster 题）的选项：`<入座秒数>-<玩家编号>` */
+export const rosterChoice = (secs: number, entry: string): string => `${secs}-${entry}`;
+
+export function parseRoster(choices: Iterable<string>): Map<number, string[]> {
+  const out = new Map<number, string[]>();
+  for (const c of choices) {
+    const m = /^(\d{1,9})-([a-z0-9_]{4,40})$/.exec(c);
+    if (!m) continue;
+    const secs = Number(m[1]);
+    out.set(secs, [...(out.get(secs) ?? []), m[2]!].sort());
+  }
+  return out;
+}
+
+export const seatSecs = (now: number): number => Math.max(0, Math.floor((now - SEAT_EPOCH) / 1000));
+
+/** 两个 YYYYMMDD 之间差几天 */
+export function daysBetween(a: string, b: string): number {
+  const t = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8));
+  return Math.round((t(b) - t(a)) / 86_400_000);
+}
+
+export interface BuildInput {
+  table: string;
+  tz: string;
+  /** 建桌时刻（毫秒） */
+  created: number;
+  now: number;
+  state: TableState | null;
+  seats: BoardRow[];
+  roster: Iterable<string>;
+  acted: BoardRow[];
+  catalog?: readonly Gift[];
+}
+
+export function buildTable(i: BuildInput): TableView {
+  const catalog = i.catalog ?? CATALOG;
+  const today = localDay(i.tz, i.now);
+  const firstDay = localDay(i.tz, i.created);
+  const state = i.state;
+  const pendingDay = state ? addDays(state.day, 1) : firstDay;
+  const limit = seatLimit(state?.big ?? false);
+  const roster = parseRoster(i.roster);
+  const stateSeat = new Map((state?.seats ?? []).map((s) => [s.entry, s]));
+  // 已出手榜交的分 = 入座秒数；同一秒入座的两个人再按名字分开
+  const movedKeys = new Set(i.acted.map((r) => `${r.score}|${r.name}`));
+
+  // 座位榜按入座先后（和结算一样：入座时刻，再按编号）；同一秒入座的几个人按名册里的编号依次对上
+  const rows = i.seats
+    .filter((r) => Number.isFinite(r.score))
+    .slice()
+    .sort((a, b) => a.score - b.score);
+  const used = new Map<number, number>();
+  const all: SeatView[] = rows.map((r) => {
+    const ids = roster.get(r.score) ?? [];
+    const k = used.get(r.score) ?? 0;
+    used.set(r.score, k + 1);
+    const entry = ids[k] ?? null;
+    return { entry, name: r.name, secs: r.score, me: !!r.me, gift: null, today: null, moved: false };
+  });
+  // 结算里有、座位榜上却没有的（榜被清过）：照结算的座位补上
+  const onBoard = new Set(all.map((s) => s.entry).filter(Boolean));
+  for (const s of state?.seats ?? []) {
+    if (onBoard.has(s.entry)) continue;
+    all.push({ entry: s.entry, name: s.name, secs: Math.floor((s.joined - SEAT_EPOCH) / 1000), me: false, gift: null, today: null, moved: false });
+  }
+  all.sort((a, b) => a.secs - b.secs || (a.entry ?? '').localeCompare(b.entry ?? ''));
+
+  // 已经结算进去的人一定在座；剩下的按先后补到人数上限
+  const seats: SeatView[] = [];
+  const overflow: SeatView[] = [];
+  for (const s of all) if (s.entry && stateSeat.has(s.entry)) seats.push(s);
+  for (const s of all) {
+    if (s.entry && stateSeat.has(s.entry)) continue;
+    if (seats.length < limit) seats.push(s);
+    else overflow.push(s);
+  }
+  seats.sort((a, b) => a.secs - b.secs || (a.entry ?? '').localeCompare(b.entry ?? ''));
+
+  let phase: Phase;
+  if (state?.final) phase = 'final';
+  else if (today > pendingDay) phase = 'counting';
+  else if (seats.length < MIN_PLAYERS) phase = 'waiting';
+  else phase = 'open';
+
+  for (const s of seats) {
+    const st = s.entry ? stateSeat.get(s.entry) : undefined;
+    if (st) {
+      s.gift = { ...st.gift };
+      if (!s.name) s.name = st.name;
+    } else if (s.entry) {
+      const g = joinGift(catalog, i.table, s.entry);
+      s.gift = { id: giftInstanceId(i.table, s.entry, 'join'), type: g.id, steals: 0, locked: false, gold: false };
+    }
+    s.moved = phase === 'open' && movedKeys.has(`${s.secs}|${s.name}`);
+    if (phase === 'open' && !s.moved && s.entry && today <= FINAL_DAY) s.today = dailyGift(catalog, i.table, s.entry, today).id;
+  }
+
+  const me = seats.find((s) => s.me) ?? overflow.find((s) => s.me) ?? null;
+  return {
+    table: i.table,
+    tz: i.tz,
+    today,
+    dayNo: Math.max(1, daysBetween(firstDay, phase === 'final' && state ? state.day : today) + 1),
+    phase,
+    limit,
+    seats,
+    overflow,
+    me,
+    movedCount: seats.filter((s) => s.moved).length,
+    state,
+  };
+}
+
+/** 能不能抢这一座的礼物：不是自己、知道是哪件、没被抢满锁死。（防盗锁只有买的人自己知道，结算时才生效） */
+export function stealable(s: SeatView): { ok: true } | { ok: false; why: 'self' | 'unknown' | 'maxed' } {
+  if (s.me) return { ok: false, why: 'self' };
+  if (!s.gift || !s.entry) return { ok: false, why: 'unknown' };
+  if (s.gift.locked || s.gift.steals >= MAX_STEALS) return { ok: false, why: 'maxed' };
+  return { ok: true };
+}
+
+/** 付费装饰的 key（和 build-spec、结算一致） */
+export const paidKey = {
+  lock: (table: string, day: string, giftId: string) => `lock:${table}:${day}:${giftId}`,
+  gold: (table: string, giftId: string) => `gold:${table}:${giftId}`,
+  big: (table: string) => `big:${table}`,
+};
+
+/** 拆了今天那件以后手里那件（页面当场显示；夜里结算按同一算法核对） */
+export function unwrapped(table: string, entry: string, day: string, catalog: readonly Gift[] = CATALOG): HeldGift {
+  return { id: giftInstanceId(table, entry, day), type: dailyGift(catalog, table, entry, day).id, steals: 0, locked: false, gold: false };
+}

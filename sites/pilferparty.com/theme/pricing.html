@@ -1,0 +1,16 @@
+<article class="wrap prose">
+<h1 class="d">{{ content.h1 }}</h1>
+<p class="notice" data-gf-if-paid hidden>{{ content.paid_note }}</p>
+<p class="notice" data-gf-if-pending hidden>{{ content.pending_note }}</p>
+{{{ page.html }}}
+<section class="packs" aria-labelledby="packs-h">
+<h2 id="packs-h">{{ content.packs_h2 }}</h2>
+<p class="balance" data-gf-if-member hidden>{{ content.balance_label }} <b data-gf-credits>0</b></p>
+<div class="pack-grid">{{#each content.packs as p}}<div class="pack"><b>{{ p.credits }} credits</b><span class="pack-price" data-gf-price="{{ p.key }}">{{ p.price }}</span><button class="btn red" type="button" data-gf-buy="{{ p.key }}" aria-label="{{ content.buy_label }} {{ p.credits }} credits">{{ content.buy_label }}</button></div>{{/each}}</div>
+<p class="note" data-gf-if-guest hidden>{{ content.guest_note }}</p>
+<p>{{ content.packs_note }} See the <a href="/refund">Refund Policy</a>.</p>
+</section>
+<h2>{{ content.fair_h2 }}</h2>
+<p>{{ content.fair }} <a href="/rules">rules</a>.</p>
+<p>Questions about a purchase? <a href="/contact">Contact us</a>.</p>
+</article>

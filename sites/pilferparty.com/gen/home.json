@@ -1,0 +1,80 @@
+{
+  "title": "Pilfer Party – daily white elephant online with joke gifts",
+  "description": "A daily white elephant online with friends: unwrap or steal one silly gift a day until Christmas Eve. No app needed. Free to play.",
+  "kind": "page",
+  "status": "ready",
+  "template": "home.html",
+  "content": {
+    "h1": "A daily white elephant online with friends",
+    "sub": "Unwrap or steal one virtual gift a day until Christmas Eve.",
+    "fan": [
+      "immortal-fruitcake-brick",
+      "lump-of-coal",
+      "single-wet-sock"
+    ],
+    "how_h2": "How it works",
+    "steps": [
+      {
+        "n": "1",
+        "icon": "mystery-key",
+        "title": "Take a seat",
+        "text": "Start a table or open a friend’s link, sign in, and get your first gift."
+      },
+      {
+        "n": "2",
+        "icon": "unscented-beige-candle",
+        "title": "Unwrap or steal",
+        "text": "Once a day: unwrap today’s gift or steal a friend’s."
+      },
+      {
+        "n": "3",
+        "icon": "lukewarm-car-water",
+        "title": "Morning report",
+        "text": "Steals land at midnight. Christmas Eve is final."
+      }
+    ],
+    "about_h2": "A virtual white elephant game",
+    "about": [
+      "Classic white elephant needs everyone in one room on one night. Pilfer Party spreads the game over the days before Christmas, so friends in different cities and time zones can play from their phones.",
+      "Every day you get one move. Unwrap the gift waiting at your seat, or steal one from a friend and hand over yours. Steals stay secret until midnight. Then the morning report shows who got what.",
+      "The gifts are made-up jokes, from Bottomless Fries to a Lump of Coal, and they only exist in the game. Anyone with the link can watch."
+    ],
+    "gifts_h2": "The gifts",
+    "gifts_sub": "48 joke gifts. Some great, some cursed. All virtual.",
+    "faq_h2": "Questions",
+    "faq": [
+      {
+        "q": "How does white elephant online work?",
+        "a": "A white elephant game you play over several days, from any phone. Everyone holds one silly virtual gift. Each day you unwrap a new one or steal someone else’s."
+      },
+      {
+        "q": "What are the gifts?",
+        "a": "Made-up joke gifts on screen, 48 of them. They only exist in the game, where you unwrap and steal them."
+      },
+      {
+        "q": "How many players?",
+        "a": "%MIN_PLAYERS% to %SEAT_LIMIT% at a table. A big table seats up to %BIG_SEAT_LIMIT%."
+      },
+      {
+        "q": "What if two people steal the same gift?",
+        "a": "Whoever has fewer steals so far gets it. If that’s tied, whoever moved first."
+      },
+      {
+        "q": "Can a gift be stolen forever?",
+        "a": "No. After 3 steals it’s locked for good."
+      },
+      {
+        "q": "When does it end?",
+        "a": "Christmas Eve results are final, with awards for %AWARD_TOP_THIEF%, %AWARD_MOST_ROBBED% and %AWARD_WORST_GIFT%."
+      },
+      {
+        "q": "Do I need an app?",
+        "a": "No. It’s a web page. Open the link on any phone or computer."
+      },
+      {
+        "q": "Is it free?",
+        "a": "Yes. Optional extras: a bigger table, gold wrap or a one-night lock. None help anyone win a steal."
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+<div class="newt acct" data-page="account">
+<h1 class="d">{{ content.h1 }}</h1>
+<div class="panel" data-gf-if-guest hidden>
+<p class="note">Sign in to manage your account.</p>
+<button class="btn red" type="button" data-gf-login>Sign in with Google</button>
+</div>
+<div class="panel" data-gf-if-member hidden>
+<p class="acct-name">Signed in as <strong data-gf-member-name></strong><br><span class="note" data-gf-member-email></span></p>
+<button class="btn plain" type="button" data-gf-logout>Sign out</button>
+<div class="acct-del">
+<h2>Delete account</h2>
+<p class="note">This permanently deletes your account, any unused credits, your seats and moves, and any tables you started, which ends those games for everyone at them. This can’t be undone.</p>
+<button class="btn plain" type="button" data-delete-account>Delete my account</button>
+<p class="note" data-msg aria-live="polite"></p>
+</div>
+</div>
+</div>

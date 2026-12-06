@@ -1,0 +1,9 @@
+<article class="wrap prose topic">
+<h1 class="d">{{ content.h1 }}</h1>
+{{{ page.html }}}
+<p class="topic-cta"><a class="btn red" href="/new">Start a table</a></p>
+{{#if content.faq}}<section aria-labelledby="faq-h">
+<h2 id="faq-h">Questions</h2>
+{{#each content.faq as f}}<h3>{{ f.q }}</h3><p>{{ f.a }}</p>{{/each}}
+</section>{{/if}}
+</article>

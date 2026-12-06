@@ -1,0 +1,338 @@
+[
+ {
+  "id": "unlimited-dibs-pass",
+  "name": "Unlimited Dibs Pass",
+  "line": "Front seat, last slice, best couch spot, zero arguments.",
+  "emoji": "👑",
+  "tier": "great"
+ },
+ {
+  "id": "golden-nap-voucher",
+  "name": "Golden Nap Voucher",
+  "line": "Bail on any plan with full friend group support.",
+  "emoji": "🛋️",
+  "tier": "great"
+ },
+ {
+  "id": "heated-cloud-blanket",
+  "name": "Heated Cloud Blanket",
+  "line": "Ridiculously cozy enough to cancel your whole weekend.",
+  "emoji": "☁️",
+  "tier": "great"
+ },
+ {
+  "id": "magic-parking-charm",
+  "name": "Magic Parking Charm",
+  "line": "Front row spot opens up wherever you pull in.",
+  "emoji": "🅿️",
+  "tier": "great"
+ },
+ {
+  "id": "bottomless-fries",
+  "name": "Bottomless Fries",
+  "line": "Always crispy, never soggy, and nobody steals a bite.",
+  "emoji": "🍟",
+  "tier": "great"
+ },
+ {
+  "id": "personal-hype-squad",
+  "name": "Personal Hype Squad",
+  "line": "Everyone claps wildly whenever you enter a room.",
+  "emoji": "📣",
+  "tier": "great"
+ },
+ {
+  "id": "private-hot-tub",
+  "name": "Private Hot Tub",
+  "line": "Steaming hot, zero weird bubbles, and strictly invite only.",
+  "emoji": "♨️",
+  "tier": "great"
+ },
+ {
+  "id": "instant-clean-kitchen",
+  "name": "Instant Clean Kitchen",
+  "line": "Every dish magically puts itself away after dinner.",
+  "emoji": "✨",
+  "tier": "great"
+ },
+ {
+  "id": "all-green-lights",
+  "name": "All Green Lights",
+  "line": "Every single commute feels suspiciously like a movie.",
+  "emoji": "🟢",
+  "tier": "great"
+ },
+ {
+  "id": "vip-snack-vault",
+  "name": "VIP Snack Vault",
+  "line": "Secret stash of the good snacks nobody else touches.",
+  "emoji": "🍿",
+  "tier": "great"
+ },
+ {
+  "id": "eternal-cold-pillow",
+  "name": "Eternal Cold Pillow",
+  "line": "Both sides stay crisp and cool all night long.",
+  "emoji": "🛌",
+  "tier": "great"
+ },
+ {
+  "id": "mystery-gold-trophy",
+  "name": "Mystery Gold Trophy",
+  "line": "Nobody knows what you won, only that you won.",
+  "emoji": "🏆",
+  "tier": "great"
+ },
+ {
+  "id": "oversized-fluffy-robe",
+  "name": "Oversized Fluffy Robe",
+  "line": "Instant fancy hotel energy in your own hallway.",
+  "emoji": "🧥",
+  "tier": "good"
+ },
+ {
+  "id": "always-ripe-avocado",
+  "name": "Always Ripe Avocado",
+  "line": "Never hard as a rock, never mysteriously brown.",
+  "emoji": "🥑",
+  "tier": "good"
+ },
+ {
+  "id": "lucky-fuzzy-socks",
+  "name": "Lucky Fuzzy Socks",
+  "line": "Toasty warm and somehow never lose their twin.",
+  "emoji": "🧦",
+  "tier": "good"
+ },
+ {
+  "id": "tiny-desk-cactus",
+  "name": "Tiny Desk Cactus",
+  "line": "Thrives on neglect, just like your unread emails.",
+  "emoji": "🌵",
+  "tier": "good"
+ },
+ {
+  "id": "endless-coffee-mug",
+  "name": "Endless Coffee Mug",
+  "line": "Stays the exact right temperature through long meetings.",
+  "emoji": "☕",
+  "tier": "good"
+ },
+ {
+  "id": "fancy-cheese-board",
+  "name": "Fancy Cheese Board",
+  "line": "Makes regular crackers look like you have your life together.",
+  "emoji": "🧀",
+  "tier": "good"
+ },
+ {
+  "id": "extra-long-charger",
+  "name": "Extra Long Charger",
+  "line": "Reaches the bed, the couch, and possibly next door.",
+  "emoji": "🔌",
+  "tier": "good"
+ },
+ {
+  "id": "disco-ball-lamp",
+  "name": "Disco Ball Lamp",
+  "line": "Turns any boring Tuesday night into a tiny party.",
+  "emoji": "🪩",
+  "tier": "good"
+ },
+ {
+  "id": "secret-cookie-jar",
+  "name": "Secret Cookie Jar",
+  "line": "Always has warm chocolate chip cookies inside somehow.",
+  "emoji": "🍪",
+  "tier": "good"
+ },
+ {
+  "id": "road-trip-dj-pass",
+  "name": "Road Trip DJ Pass",
+  "line": "Full control of the car music, zero complaints allowed.",
+  "emoji": "🎧",
+  "tier": "good"
+ },
+ {
+  "id": "mini-waffle-maker",
+  "name": "Mini Waffle Maker",
+  "line": "Cute enough to justify breakfast for dinner again.",
+  "emoji": "🧇",
+  "tier": "good"
+ },
+ {
+  "id": "giant-rubber-duck",
+  "name": "Giant Rubber Duck",
+  "line": "Zero practical use, one hundred percent immaculate vibes.",
+  "emoji": "🦆",
+  "tier": "good"
+ },
+ {
+  "id": "unscented-beige-candle",
+  "name": "Unscented Beige Candle",
+  "line": "Smells faintly of wax and quiet disappointment.",
+  "emoji": "🕯️",
+  "tier": "meh"
+ },
+ {
+  "id": "chewed-ballpoint-pen",
+  "name": "Chewed Ballpoint Pen",
+  "line": "Writes smoothly only if you scribble circles first.",
+  "emoji": "🖊️",
+  "tier": "meh"
+ },
+ {
+  "id": "mystery-key",
+  "name": "Mystery Key",
+  "line": "Definitely unlocks something, just probably nothing you own.",
+  "emoji": "🗝️",
+  "tier": "meh"
+ },
+ {
+  "id": "lukewarm-car-water",
+  "name": "Lukewarm Car Water",
+  "line": "Left in the cupholder since roughly last Thursday.",
+  "emoji": "💧",
+  "tier": "meh"
+ },
+ {
+  "id": "tangled-cord-knot",
+  "name": "Tangled Cord Knot",
+  "line": "Zero clue what these plug into, good luck.",
+  "emoji": "🪢",
+  "tier": "meh"
+ },
+ {
+  "id": "lidless-plastic-bowl",
+  "name": "Lidless Plastic Bowl",
+  "line": "Its matching lid vanished into another dimension years ago.",
+  "emoji": "🥣",
+  "tier": "meh"
+ },
+ {
+  "id": "stale-fortune-cookie",
+  "name": "Stale Fortune Cookie",
+  "line": "The paper inside just says \"try again next week.\"",
+  "emoji": "🥠",
+  "tier": "meh"
+ },
+ {
+  "id": "plain-rice-cake",
+  "name": "Plain Rice Cake",
+  "line": "Tastes like crunchy air with a whisper of salt.",
+  "emoji": "🍘",
+  "tier": "meh"
+ },
+ {
+  "id": "last-year-wall-calendar",
+  "name": "Last Year Wall Calendar",
+  "line": "The dates will match up again in eleven years.",
+  "emoji": "📅",
+  "tier": "meh"
+ },
+ {
+  "id": "tiny-sewing-kit",
+  "name": "Tiny Sewing Kit",
+  "line": "Three microscopic needles and one inch of beige thread.",
+  "emoji": "🪡",
+  "tier": "meh"
+ },
+ {
+  "id": "one-loose-battery",
+  "name": "One Loose Battery",
+  "line": "Could be brand new, could be totally drained.",
+  "emoji": "🔋",
+  "tier": "meh"
+ },
+ {
+  "id": "generic-fridge-magnet",
+  "name": "Generic Fridge Magnet",
+  "line": "Not even strong enough to hold up one postcard.",
+  "emoji": "🧲",
+  "tier": "meh"
+ },
+ {
+  "id": "lump-of-coal",
+  "name": "Lump of Coal",
+  "line": "Dusty, heavy, and your friends are already laughing.",
+  "emoji": "🪨",
+  "tier": "cursed"
+ },
+ {
+  "id": "single-wet-sock",
+  "name": "Single Wet Sock",
+  "line": "Stepped in a mystery kitchen puddle and stayed soggy.",
+  "emoji": "💦",
+  "tier": "cursed"
+ },
+ {
+  "id": "expired-store-coupon",
+  "name": "Expired Store Coupon",
+  "line": "Two dollars off a store that closed in 2019.",
+  "emoji": "🧾",
+  "tier": "cursed"
+ },
+ {
+  "id": "wobbly-cart-wheel",
+  "name": "Wobbly Cart Wheel",
+  "line": "Squeaks loudly and veers hard left every single aisle.",
+  "emoji": "🛒",
+  "tier": "cursed"
+ },
+ {
+  "id": "accidental-reply-all",
+  "name": "Accidental Reply All",
+  "line": "Sent your hot take straight to the whole crew.",
+  "emoji": "📧",
+  "tier": "cursed"
+ },
+ {
+  "id": "open-glitter-jar",
+  "name": "Open Glitter Jar",
+  "line": "You will still be finding sparkles in July.",
+  "emoji": "🫙",
+  "tier": "cursed"
+ },
+ {
+  "id": "unmutable-group-chat",
+  "name": "Unmutable Group Chat",
+  "line": "Forty seven pings before breakfast, zero useful updates.",
+  "emoji": "💬",
+  "tier": "cursed"
+ },
+ {
+  "id": "immortal-fruitcake-brick",
+  "name": "Immortal Fruitcake Brick",
+  "line": "Passed around this friend group since before smartphones existed.",
+  "emoji": "🧱",
+  "tier": "cursed"
+ },
+ {
+  "id": "middle-seat",
+  "name": "Middle Seat",
+  "line": "No armrest, no window, and a very chatty neighbor.",
+  "emoji": "💺",
+  "tier": "cursed"
+ },
+ {
+  "id": "awkward-icebreaker-game",
+  "name": "Awkward Icebreaker Game",
+  "line": "Now everyone has to share one fun fact aloud.",
+  "emoji": "🧊",
+  "tier": "cursed"
+ },
+ {
+  "id": "five-am-alarm",
+  "name": "Five AM Alarm",
+  "line": "Goes off at max volume on your day off.",
+  "emoji": "⏰",
+  "tier": "cursed"
+ },
+ {
+  "id": "endless-loading-wheel",
+  "name": "Endless Loading Wheel",
+  "line": "Stuck at ninety nine percent until you give up.",
+  "emoji": "⏳",
+  "tier": "cursed"
+ }
+]

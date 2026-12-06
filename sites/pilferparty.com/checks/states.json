@@ -1,0 +1,18 @@
+[
+  { "name": "首页", "path": "/" },
+  { "name": "开桌", "path": "/new" },
+  { "name": "规则", "path": "/rules" },
+  { "name": "付费装饰", "path": "/extras" },
+  { "name": "退款", "path": "/refund" },
+  { "name": "Yankee swap", "path": "/yankee-swap" },
+  { "name": "Dirty Santa", "path": "/dirty-santa" },
+  { "name": "Gift swap game", "path": "/gift-swap-game" },
+  { "name": "账号", "path": "/account" },
+  { "name": "隐私", "path": "/privacy" },
+  { "name": "条款", "path": "/terms" },
+  { "name": "联系", "path": "/contact" },
+  { "name": "桌子页 找不到", "path": "/t?r=nosuchtable" },
+  { "name": "示例桌 今天", "path": "/example?view=today" },
+  { "name": "示例桌 早报", "path": "/example?view=report" },
+  { "name": "示例桌 平安夜", "path": "/example?view=final" }
+]

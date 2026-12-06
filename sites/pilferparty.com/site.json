@@ -1,0 +1,51 @@
+{
+  "name": "Pilfer Party",
+  "locale": "en",
+  "type": "圣诞社交小游戏站",
+  "brief": "网页版「白象抢礼物」（朋友之间的游戏，不是礼物交换工具）。主词：首页 white elephant online（副词 virtual white elephant、white elephant game）；内页 yankee swap、dirty santa、white elephant rules、gift swap game。玩法：一群朋友一桌，每人每天一次：拆今天自己那件（换掉手里那件，当场揭晓）或抢别人手里的（每桌当地半夜统一结算，早上揭晓）；平安夜锁定，出战报竖图。礼物全是虚拟搞怪选项，没有自由文字，桌名从预设词表拼。主人六条硬要求：纯网页、虚拟礼物不涉及真礼物、每天一步平安夜锁定、每天战报竖图、全部原创、不参照别家线上白象站、介绍不写真礼物交换。收钱只卖看得见的装饰（防盗锁、金色礼盒、大桌），绝不影响谁得手。行动要谷歌登录。设计：包装纸和礼物吊牌（设计师私有稿）。上线 12-12。",
+  "settings": {
+    "accounts": true,
+    "inline_css": "auto",
+    "icon": {
+      "svg": "/_a/icon.a2425353d3.svg",
+      "png512": "/_a/icon-512.5e1fb2307f.png",
+      "png192": "/_a/icon-192.facd02cb7b.png",
+      "png96": "/_a/icon-96.e3c838493b.png",
+      "apple": "/_a/icon-180.a181e984dd.png",
+      "ico": "/_a/icon-48.1e01839516.png",
+      "favicon_ico": "/_a/favicon.7098fdaca5.ico"
+    },
+    "share_image": {
+      "url": "/_a/share.64d35eb98a.png",
+      "width": 1200,
+      "height": 630
+    },
+    "products": [
+      {
+        "key": "credits-30",
+        "name": "30 credits",
+        "price": 299,
+        "currency": "usd",
+        "credits": 30
+      },
+      {
+        "key": "credits-80",
+        "name": "80 credits",
+        "price": 699,
+        "currency": "usd",
+        "credits": 80
+      }
+    ],
+    "credits": {
+      "gift_expire_days": 365,
+      "paid_expire_days": 365,
+      "spend_max": 30,
+      "spend_order": [
+        "gift",
+        "paid",
+        "sub"
+      ]
+    },
+    "pay_paused": true
+  }
+}

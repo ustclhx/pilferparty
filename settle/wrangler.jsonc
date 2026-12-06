@@ -1,0 +1,21 @@
+// Pilfer Party 每晚结算 Worker。现在不部署：部署前要主人同意建只限这个站的引擎令牌，并设好下面三个 secret。
+// secret（只用 `wrangler secret put <名字>` 设，不写进文件）：
+//   ENGINE        引擎地址
+//   ENGINE_TOKEN  只限 pilferparty.com 的引擎 MCP 令牌
+//   ALERT_URL     告警接收地址（运维 bot 建，可选）
+{
+  "name": "pilfer-settle",
+  "main": "worker.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "triggers": {
+    // 每 5 分钟：每次先收记录（引擎一次只能列最新 100 条），再结当地已过半夜的桌，结不完下次接着结
+    "crons": ["*/5 * * * *"]
+  },
+  "vars": {
+    "SITE": "pilferparty.com",
+    // 每次运行对外请求的上限（Workers 免费版每次 50，留余量）
+    "BUDGET": "45"
+  },
+  "observability": { "enabled": true }
+}

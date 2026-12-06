@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="{{ page.locale }}">
+<head>
+{{@head}}
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="ribbon" aria-hidden="true"></div>
+<header class="hd"><div class="wrap">
+<a class="logo" href="/" aria-label="Pilfer Party home">{{@icon}}<span class="d">Pilfer Party</span></a>
+<div class="hd-r">
+<span class="pill" data-table-pill hidden></span>
+<button class="pill" type="button" data-gf-login data-gf-if-guest hidden>Sign in</button>
+</div>
+</div></header>
+<main id="main">
+{{@content}}
+</main>
+<footer class="ft"><div class="wrap">
+<nav aria-label="Site">
+<a href="/rules">Rules</a>
+<a href="/yankee-swap">Yankee swap</a>
+<a href="/dirty-santa">Dirty Santa</a>
+<a href="/gift-swap-game">Gift swap game</a>
+<a href="/extras">Extras</a>
+<a href="/account">Account</a>
+<a href="/privacy">Privacy</a>
+<a href="/terms">Terms</a>
+<a href="/refund">Refunds</a>
+<a href="/contact">Contact</a>
+</nav>
+<small>© {{ year }} Pilfer Party</small>
+</div></footer>
+{{#if content.play}}<script src="/_p/sdk.js"></script>{{/if}}
+{{@body_end}}
+</body>
+</html>

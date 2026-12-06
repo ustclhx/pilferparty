@@ -1,0 +1,20 @@
+{
+  "name": "pilferparty",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "settle:local": "node settle/local.ts",
+    "build": "node scripts/build-web.ts",
+    "build:check": "node scripts/build-web.ts --check"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.24.2",
+    "typescript": "^5.9.0"
+  }
+}

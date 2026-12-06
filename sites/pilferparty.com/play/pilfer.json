@@ -1,0 +1,25 @@
+{
+  "game": "pilfer",
+  "title": "Pilfer Party",
+  "board": { "order": "asc", "min": 0, "max": 100000000 },
+  "tally": { "max_choices": 500 },
+  "records": {
+    "fields": {
+      "kind": { "type": "string", "max": 8, "enum": ["table", "act", "paid"] },
+      "name": { "type": "string", "max": 40, "optional": true },
+      "tz": { "type": "string", "max": 64, "optional": true },
+      "created": { "type": "number", "min": 0, "max": 4102444800000, "integer": true, "optional": true },
+      "t": { "type": "string", "max": 24, "optional": true },
+      "d": { "type": "string", "max": 8, "optional": true },
+      "a": { "type": "string", "max": 8, "enum": ["open", "steal"], "optional": true },
+      "g": { "type": "string", "max": 80, "optional": true },
+      "key": { "type": "string", "max": 120, "optional": true },
+      "member": { "type": "string", "max": 40, "optional": true }
+    },
+    "per_visitor_per_day": 40,
+    "per_day": 200000,
+    "max_bytes": 600,
+    "expire_days": 120,
+    "hide_after_reports": 50
+  }
+}

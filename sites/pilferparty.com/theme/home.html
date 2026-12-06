@@ -1,0 +1,29 @@
+<div class="wrap" data-page="home">
+<section class="hero">
+<div>
+<p class="brand d" aria-hidden="true">Pilfer Party</p>
+<h1>{{ content.h1 }}</h1>
+<p class="sub">{{ content.sub }}</p>
+<div class="cta"><a class="btn red" href="/new">Start a table</a><a class="btn plain" href="#how">How it works</a></div>
+</div>
+<div class="fan" aria-hidden="true">{{#each content.fan as g}}<div class="tag"><span class="hole"></span><span class="gi gi-m">{{{ g.svg }}}</span><span class="gn">{{ g.name }}</span></div>{{/each}}</div>
+</section>
+<section class="block" id="how" aria-labelledby="how-h">
+<h2 class="d" id="how-h">{{ content.how_h2 }}</h2>
+<ol class="steps">{{#each content.steps as s}}<li class="step"><span class="n d">{{ s.n }}</span><span class="gi">{{{ s.svg }}}</span><span><b>{{ s.title }}</b><span class="t">{{ s.text }}</span></span></li>{{/each}}</ol>
+<p><a href="/rules">Read the full rules</a></p>
+</section>
+<section class="block about" aria-labelledby="about-h">
+<h2 class="d" id="about-h">{{ content.about_h2 }}</h2>
+{{#each content.about as para}}<p>{{ para }}</p>{{/each}}
+</section>
+<section class="block" aria-labelledby="gifts-h">
+<h2 class="d" id="gifts-h">{{ content.gifts_h2 }}</h2>
+<p class="sub gifts-sub">{{ content.gifts_sub }}</p>
+<div class="gifts">{{#each content.gifts as g}}<div class="tag"><span class="hole" aria-hidden="true"></span><span class="gi gi-m" aria-hidden="true">{{{ g.svg }}}</span><span class="gn">{{ g.name }}</span></div>{{/each}}</div>
+</section>
+<section class="block" aria-labelledby="faq-h">
+<h2 class="d" id="faq-h">{{ content.faq_h2 }}</h2>
+<div class="faq">{{#each content.faq as f}}<div class="qa"><h3>{{ f.q }}</h3><p>{{ f.a }}</p></div>{{/each}}</div>
+</section>
+</div>
