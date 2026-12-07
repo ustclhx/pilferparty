@@ -36,6 +36,6 @@ Email [support@pilferparty.com](mailto:support@pilferparty.com) with your accoun
 
 We aim to reply within **5 business days**. Approved refunds go back to the way you paid. When the money arrives depends on the payment provider and your bank.
 
-A payment dispute opened with PayPal or your bank is handled like a refund request.
+A payment dispute opened with your bank or card issuer is handled like a refund request.
 
 _Parts of this policy are adapted from the [Basecamp policies](https://github.com/basecamp/policies) and used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)._
