@@ -1,0 +1,32 @@
+// 买装饰时「这一刻能不能买」：按钮、打开确认框、点确认扣积分三处共用（不碰页面，测试直接跑）。
+import { FINAL_DAY, localDay } from '../game/index.ts';
+import { extraOffers, type ExtraItemKind, type ExtraOffer, type TableView } from './model.ts';
+
+export interface BuyCtx {
+  id: string;
+  tz: string;
+  view: Pick<TableView, 'phase' | 'today' | 'me' | 'seats' | 'state'> | null;
+  myMove: unknown;
+  unlocked: Record<string, unknown>;
+}
+
+/** 这一刻能买的装饰；页面上的局面已经不是今天（过了桌子当地零点还没重读）时一样都不卖 */
+export function offersNow(ctx: BuyCtx, now = Date.now()): ExtraOffer[] {
+  const v = ctx.view;
+  if (!v || localDay(ctx.tz, now) !== v.today) return [];
+  return extraOffers(ctx.id, v, !!ctx.myMove, ctx.unlocked, FINAL_DAY);
+}
+
+/** 这件装饰现在还能按这个键买 */
+export function offerOpen(ctx: BuyCtx, kind: ExtraItemKind, key: string, now = Date.now()): boolean {
+  return offersNow(ctx, now).some((o) => o.kind === kind && o.key === key && o.on && !o.done);
+}
+
+/**
+ * 确认框里点「Use N credits」：打开时定下的那一个现在还能买才扣积分（spend），否则返回 'stale'、一分不扣，
+ * 页面关掉确认框重新读局面。旧按钮、开着跨过零点的旧确认框都过这一道。
+ */
+export async function confirmSpend<R>(ctx: BuyCtx, kind: ExtraItemKind, key: string, spend: () => Promise<R>, now = Date.now()): Promise<{ ok: true; result: R } | { ok: false; why: 'stale' }> {
+  if (!offerOpen(ctx, kind, key, now)) return { ok: false, why: 'stale' };
+  return { ok: true, result: await spend() };
+}
