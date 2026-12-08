@@ -1,6 +1,7 @@
 // 设计师 12-09 看购买流程截图退回的两条：付款成功提示一直挂着、金色礼盒买了看不出来。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { paidKey, seatIsGold } from '../web/model.ts';
@@ -39,6 +40,28 @@ test('金色吊牌的样式没被后面的规则盖掉，蝴蝶结不压住礼�
   assert.ok(!/\.tag\.gold(\.[a-z-]+)*\{[^}]*(background|border)/.test(later), '后面又有 .tag.gold 的底色 / 线框规则，会盖掉整张金色吊牌');
   const bow = /\.tag \.bow\{([^}]*)\}/.exec(css)?.[1] ?? '';
   assert.ok(bow, 'style.css 要有 .tag .bow');
-  assert.ok(!/margin-bottom:-/.test(bow) && !/margin:[^;]*-\d+px\s+0\s+-/.test(bow), '.tag .bow 下边距不能是负的（会压住礼物图标）');
-  assert.ok(!/\.tag\.off\{[^}]*opacity/.test(css), '.tag.off 不要整张降透明度：锁章和「Locked for good」会跟着变淡');
+  const margin = /margin:([^;}]*)/.exec(bow)?.[1]?.trim().split(/\s+/) ?? [];
+  const bottom = margin.length ? margin[margin.length === 1 ? 0 : 2] ?? margin[0]! : '0';
+  assert.ok(!/^-/.test(bottom) && !/margin-bottom:-/.test(bow), '.tag .bow 下边距不能是负的（会压住礼物图标）');
+  const dim = [...css.matchAll(/([^{}]*\.tag\.off[^{}]*)\{([^}]*opacity[^}]*)\}/g)].map((m) => m[1]!.trim());
+  assert.deepEqual(dim, ['.tag.off .gi-m,.tag.off .gn'], '不可抢的座位只淡化礼物图标和名字：锁章、原因、今天的礼物、次数、状态都保持原色');
+});
+
+test('定价页（没有 data-page）点积分包购买按钮：上一次的付款成功提示收起，「付款确认中」留着（跑打包好的页面脚本）', () => {
+  const script = readFileSync(join(root, 'sites', 'pilferparty.com', 'theme', 'script.js'), 'utf8');
+  const paid = { hidden: false };
+  const pending = { hidden: false };
+  const clicks: ((e: unknown) => void)[] = [];
+  const document = {
+    readyState: 'complete',
+    addEventListener: (type: string, f: (e: unknown) => void) => void (type === 'click' && clicks.push(f)),
+    querySelector: () => null,
+    querySelectorAll: (sel: string) => [...(sel.includes('[data-gf-if-paid]') ? [paid] : []), ...(sel.includes('[data-gf-if-pending]') ? [pending] : [])],
+  };
+  runInNewContext(script, { document, window: {}, navigator: {}, location: { pathname: '/extras', search: '' }, console, TextEncoder, URL, URLSearchParams });
+  assert.ok(clicks.length, '页面脚本没有在 document 上监听点击：定价页的积分包按钮点了不会收起旧提示');
+  const target = { closest: (sel: string) => (sel === '[data-gf-buy]' ? {} : null) };
+  for (const f of clicks) f({ target });
+  assert.equal(paid.hidden, true, '点了积分包购买按钮，上一次的付款成功提示要收起');
+  assert.equal(pending.hidden, false, '「付款确认中」不收：钱还没到');
 });

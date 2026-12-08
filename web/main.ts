@@ -620,7 +620,8 @@ function extrasHtml(ctx: Ctx): string {
   if (v.phase === 'final' || v.today > FINAL_DAY || !me || !v.seats.includes(me) || !me.gift) return '';
   const items: { kind: ExtraKind; key: string; done: boolean; on: boolean }[] = [];
   items.push({ kind: 'lock', key: paidKey.lock(ctx.id, v.today, me.gift.id), done: !!ctx.unlocked[paidKey.lock(ctx.id, v.today, me.gift.id)], on: v.phase === 'open' && !ctx.myMove });
-  items.push({ kind: 'gold', key: paidKey.gold(ctx.id, me.gift.id), done: !!me.gift.gold || !!ctx.unlocked[paidKey.gold(ctx.id, me.gift.id)], on: true });
+  // 结算期间（零点后、这一晚还没结）手里那件可能马上被换掉：金色礼盒先不卖，结完再买
+  items.push({ kind: 'gold', key: paidKey.gold(ctx.id, me.gift.id), done: !!me.gift.gold || !!ctx.unlocked[paidKey.gold(ctx.id, me.gift.id)], on: v.phase !== 'counting' });
   if (!v.state?.big) items.push({ kind: 'big', key: paidKey.big(ctx.id), done: !!ctx.unlocked[paidKey.big(ctx.id)], on: true });
   return `<h2 class="sec d">Extras</h2><div class="extras">${items
     .map((it) => {
@@ -799,11 +800,20 @@ async function shareFinal(ctx: Ctx, btn: HTMLButtonElement) {
   );
 }
 
+/** 页面上的局面还是不是「现在」：过了桌子当地的零点（页面没刷新）就不是了，这时不能再扣积分 */
+function viewIsCurrent(ctx: Ctx): boolean {
+  return localDay(ctx.tz, Date.now()) === ctx.view!.today;
+}
+
 async function buy(ctx: Ctx, kind: ExtraKind) {
   const v = ctx.view!;
   const me = v.me;
   const x = EXTRAS[kind];
   if (!me?.gift) return;
+  if (!viewIsCurrent(ctx)) {
+    await refresh(ctx);
+    return;
+  }
   const key = kind === 'lock' ? paidKey.lock(ctx.id, v.today, me.gift.id) : kind === 'gold' ? paidKey.gold(ctx.id, me.gift.id) : paidKey.big(ctx.id);
   const target = kind === 'big' ? `${ctx.name}` : giftName(me.gift.type);
   const text = x
@@ -849,6 +859,12 @@ async function buy(ctx: Ctx, kind: ExtraKind) {
   }
   $('[data-ok]', d.el)?.addEventListener('click', async () => {
     const m = $('[data-m]', d.el)!;
+    // 确认框开着的时候过了零点：这件礼物、今晚的锁可能都对不上了，不扣积分，关掉重新看
+    if (!viewIsCurrent(ctx)) {
+      d.close();
+      await refresh(ctx);
+      return;
+    }
     m.textContent = 'Using credits…';
     try {
       const r = await window.GF!.credits.spend(key, x.credits, x.note(target));
@@ -960,13 +976,14 @@ async function exampleRefresh(ctx: Ctx) {
 }
 
 function boot() {
-  const root = document.querySelector<HTMLElement>('[data-page]');
-  const page = root?.getAttribute('data-page');
-  if (!root) return;
-  // 任何页面上点积分包的购买按钮（定价页、桌子页的确认框）：上一次的付款成功提示收起，免得这次没付成还挂着
+  // 任何页面上点积分包的购买按钮（定价页、桌子页的确认框）：上一次的付款成功提示收起，免得这次没付成还挂着。
+  // 定价页没有 data-page，要放在下面提前退出之前
   document.addEventListener('click', (e) => {
     if ((e.target as HTMLElement | null)?.closest?.('[data-gf-buy]')) hidePaidNote();
   });
+  const root = document.querySelector<HTMLElement>('[data-page]');
+  const page = root?.getAttribute('data-page');
+  if (!root) return;
   if (page === 'table') void initTable(root).catch(() => ($('[data-panel]', root)!.innerHTML = `<p class="note">Couldn’t load this table. Refresh to try again.</p>`));
   else if (page === 'new') initNew(root);
   else if (page === 'example') initExample(root);
