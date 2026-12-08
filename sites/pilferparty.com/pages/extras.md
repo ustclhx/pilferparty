@@ -36,7 +36,7 @@ The lock is void with no refund if that gift leaves you, whether you unwrap a ne
 
 ## Gold wrap
 
-**5 credits.** Your gift’s tag turns gold for the whole table to see. It only changes how it looks.
+**5 credits.** Your gift’s tag turns gold for the whole table to see: you see it right away, everyone else after tonight’s results. It only changes how it looks.
 
 ## Big table
 

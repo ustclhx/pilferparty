@@ -23,10 +23,10 @@ export const EXTRAS: Record<ExtraKind, { title: string; blurb: string; credits: 
   },
   gold: {
     title: 'Gold wrap',
-    blurb: 'Your gift’s tag turns gold for the whole table to see. It only changes how it looks.',
+    blurb: 'Your gift’s tag turns gold. The rest of the table sees it after tonight’s results. It only changes how it looks.',
     credits: GOLD_CREDITS,
     doneLabel: 'Active',
-    confirm: (g) => [`Give ${g} a gold tag for the whole table. It only changes how it looks.`],
+    confirm: (g) => [`Give ${g} a gold tag for the whole table. It only changes how it looks.`, 'You see it right away. The rest of the table sees it after tonight’s results.'],
     note: (g) => `Gold wrap: ${g}`,
   },
   big: {

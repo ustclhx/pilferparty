@@ -36,7 +36,7 @@ Pilfer Party is free to play. Extras are optional. Buy credits below, then use t
 
 ## Gold wrap
 
-**%GOLD_CREDITS% credits.** Your gift’s tag turns gold for the whole table to see. It only changes how it looks.
+**%GOLD_CREDITS% credits.** Your gift’s tag turns gold for the whole table to see: you see it right away, everyone else after tonight’s results. It only changes how it looks.
 
 ## Big table
 

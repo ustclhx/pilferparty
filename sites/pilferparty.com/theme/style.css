@@ -1,7 +1,7 @@
 @font-face{font-family:'Bowlby One';font-style:normal;font-weight:400;font-display:swap;src:url(/_a/bowlby-one-latin.12274488e8.woff2) format('woff2')}
 @font-face{font-family:Figtree;font-style:normal;font-weight:400 700;font-display:swap;src:url(/_a/figtree-latin.8330490a01.woff2) format('woff2')}
-:root{--bg:#f6efe2;--panel:#fffaf0;--ink:#14342b;--muted:#4f6259;--line:#14342b;--soft:#e6dcc8;--red:#b8232f;--onred:#fffaf0;--gold:#e2a52b;--stripe2:#fffaf0;--pp-red:var(--red);--pp-gold:var(--gold);--pp-panel:var(--panel);color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#0f2a23;--panel:#173a31;--ink:#f6efe2;--muted:#b9c7bd;--line:#f6efe2;--soft:#245044;--red:#ff7a7a;--onred:#0f2a23;--stripe2:#0f2a23;color-scheme:dark}}
+:root{--bg:#f6efe2;--panel:#fffaf0;--ink:#14342b;--muted:#4f6259;--line:#14342b;--soft:#e6dcc8;--red:#b8232f;--onred:#fffaf0;--gold:#e2a52b;--goldbg:#f6dfa4;--stripe2:#fffaf0;--pp-red:var(--red);--pp-gold:var(--gold);--pp-panel:var(--panel);color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0f2a23;--panel:#173a31;--ink:#f6efe2;--muted:#b9c7bd;--line:#f6efe2;--soft:#245044;--red:#ff7a7a;--onred:#0f2a23;--stripe2:#0f2a23;--goldbg:#5a4317;color-scheme:dark}}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{font-family:Figtree,system-ui,-apple-system,sans-serif;font-size:16px;line-height:1.5;background:var(--bg);color:var(--ink);min-height:100vh;display:flex;flex-direction:column}
@@ -69,7 +69,9 @@ h1{margin:0;line-height:1.02}
 /* 吊牌 */
 .tag{position:relative;background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:14px 12px 12px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;min-width:0;color:var(--ink);font:inherit}
 .tag.me{box-shadow:0 0 0 4px var(--gold)}
-.tag.gold{background:linear-gradient(180deg,color-mix(in srgb,var(--gold) 30%,var(--panel)) 0 38px,var(--panel) 38px)}
+.tag.gold{background:var(--goldbg);border-color:var(--gold)}
+.tag .bow{display:block;height:22px;margin-bottom:-14px;position:relative;z-index:1;color:var(--line)}
+.tag .bow svg{display:block}
 .tag.gold .hole{background:var(--gold)}
 .tag .hole{position:absolute;left:12px;top:12px;width:12px;height:12px;border-radius:50%;border:2px solid var(--line);background:var(--bg)}
 .tag .who{font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;gap:4px;width:calc(100% - 50px);max-width:calc(100% - 50px);margin:0 30px 0 20px;padding:0;min-height:22px;box-sizing:border-box}
@@ -91,6 +93,7 @@ h1{margin:0;line-height:1.02}
 .tag.open-seat{border-style:dashed;background:transparent;color:var(--muted);justify-content:center;min-height:120px}
 /* 桌子页 */
 .tbl{padding:20px 16px 48px}
+@media (min-width:900px){.tbl{padding-left:40px;padding-right:40px}}
 .tbl h1{font-size:34px}
 @media (min-width:900px){.tbl h1{font-size:52px}}
 .tbl-main{display:grid;gap:24px;padding:20px 0 8px;align-items:start}

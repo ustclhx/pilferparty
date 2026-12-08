@@ -550,6 +550,10 @@ function finalPanel(ctx: Ctx): string {
     .join('')}</div><button class="btn red" data-share-final>${shareLabel()} the results</button>`;
 }
 
+/** 金色礼盒的蝴蝶结（压在礼物图标上方）；读屏念 Gold wrap */
+const GOLD_BOW =
+  '<span class="bow" role="img" aria-label="Gold wrap"><svg viewBox="0 0 48 22" width="48" height="22" aria-hidden="true"><path d="M24 11C18 2 6 0 6 7s12 5 18 4c6 1 18 3 18-4S30 2 24 11z" fill="var(--gold)" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M21 11l-6 10M27 11l6 10" stroke="var(--gold)" stroke-width="5" stroke-linecap="round"/><path d="M21 11l-6 10M27 11l6 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".55"/><circle cx="24" cy="11" r="4" fill="var(--gold)" stroke="currentColor" stroke-width="2.5"/></svg></span>';
+
 function seatHtml(ctx: Ctx, s: SeatView): string {
   const v = ctx.view!;
   const picking = ctx.mode === 'steal' && v.phase === 'open';
@@ -562,7 +566,7 @@ function seatHtml(ctx: Ctx, s: SeatView): string {
   const status = v.phase === 'open' ? `<span class="chip ${s.moved ? 'on' : ''}">${s.moved ? 'Moved' : 'Not yet'}</span>` : '';
   const stamp = v.phase === 'final' ? '<span class="stamp">FINAL</span>' : locked || myLock ? '<span class="stamp">LOCKED</span>' : '';
   const td = s.today ? `<span class="td" title="Today’s gift: ${esc(giftName(s.today))}">${giftIcon(s.today, 'gi gi-s')}</span>` : '';
-  const inner = `<span class="hole" aria-hidden="true"></span>${td}<span class="who"><span>${esc(s.name || 'Player')}</span>${s.me ? '<em>(you)</em>' : ''}</span>${
+  const inner = `<span class="hole" aria-hidden="true"></span>${td}<span class="who"><span>${esc(s.name || 'Player')}</span>${s.me ? '<em>(you)</em>' : ''}</span>${gold ? GOLD_BOW : ''}${
     s.gift ? giftIcon(s.gift.type, 'gi gi-m') : giftIcon(null, 'gi gi-m')
   }<span class="gn">${s.gift ? esc(giftName(s.gift.type)) : 'Revealed at midnight'}</span><span class="pips">${pips}<span>${steals}/${MAX_STEALS} steals</span></span>${status}${stamp}`;
   const cls = `tag${s.me ? ' me' : ''}${gold ? ' gold' : ''}`;
@@ -631,6 +635,8 @@ function bind(ctx: Ctx) {
   const root = ctx.root;
   const v = ctx.view!;
   const on = (sel: string, f: (el: HTMLElement) => void) => root.querySelectorAll<HTMLElement>(sel).forEach((el) => el.addEventListener('click', () => f(el)));
+  // 付款成功 / 确认中的提示只在刚从结账页回来那一次显示（引擎显示后已把地址里的标记去掉，刷新不会再出）；入座、拆、抢、买装饰任何一个操作就收起
+  on('[data-join],[data-unwrap],[data-steal],[data-pick],[data-extra]', () => hidePayNotes());
   on('[data-copy]', (el) => copyInvite(ctx, el));
   on('[data-join]', () => void join(ctx));
   if (ctx.example) {
@@ -656,6 +662,10 @@ function bind(ctx: Ctx) {
   on('[data-share-report]', (el) => void shareReport(ctx, el as HTMLButtonElement));
   on('[data-share-final]', (el) => void shareFinal(ctx, el as HTMLButtonElement));
   on('[data-extra]', (el) => void buy(ctx, el.getAttribute('data-extra') as ExtraKind));
+}
+
+function hidePayNotes() {
+  document.querySelectorAll<HTMLElement>('[data-gf-if-paid],[data-gf-if-pending]').forEach((el) => (el.hidden = true));
 }
 
 function setMode(ctx: Ctx, mode: Ctx['mode']) {
@@ -812,7 +822,7 @@ async function buy(ctx: Ctx, kind: ExtraKind) {
   let action: string;
   if (!signedIn) action = `<p class="note">Sign in to get extras.</p><div class="row2"><button class="btn red" data-signin>Sign in with Google</button><button class="btn plain" data-close>Cancel</button></div>`;
   else if (enough) action = `<p class="note">You have ${have} credits.</p><div class="row2"><button class="btn red" data-ok>Use ${x.credits} credits</button><button class="btn plain" data-close>Cancel</button></div>`;
-  else action = `<p class="note">You have ${have} credits. You need ${x.credits}.</p><div class="dlg-packs" data-packs>${PACK_KEYS.map((k) => `<button class="btn red" data-gf-buy="${k}">Buy credits</button>`).join('')}</div><button class="btn plain" data-close>Cancel</button>`;
+  else action = `<p class="note">You have ${have} credits. You need ${x.credits}.</p><div class="dlg-packs" data-packs>${PACK_KEYS.map((k, i) => `<button class="btn ${i === 0 ? 'red' : 'plain'}" data-gf-buy="${k}">Buy credits</button>`).join('')}</div><button class="btn plain" data-close>Cancel</button>`;
   const d = dialog(`<div class="dlg-in dlg-left"><h2 class="d">${esc(x.title)}</h2>${text}<p class="big-note">${x.credits} credits</p>${action}<p class="note" data-m></p></div>`);
   $('[data-signin]', d.el)?.addEventListener('click', () => window.GF?.login());
   // 积分包按钮：引擎的 data-gf-buy（点了去付款，付完回到这一页、余额自动刷新）；按钮上写几个积分、多少钱
@@ -820,9 +830,17 @@ async function buy(ctx: Ctx, kind: ExtraKind) {
     window.GF.pay
       .products()
       .then((list) => {
+        // 主按钮给买了就够用的最小那一档，别的用白底描边
+        const need = x.credits - have;
+        const fits = list.filter((p) => (PACK_KEYS as readonly string[]).includes(p.key) && p.credits >= need).sort((a, b) => a.credits - b.credits)[0];
         d.el.querySelectorAll<HTMLButtonElement>('[data-packs] [data-gf-buy]').forEach((b) => {
           const p = list.find((x) => x.key === b.getAttribute('data-gf-buy'));
           if (p) b.textContent = `Buy ${p.credits} credits · ${p.price_text}`;
+          if (fits) {
+            const main = p?.key === fits.key;
+            b.classList.toggle('red', main);
+            b.classList.toggle('plain', !main);
+          }
         });
       })
       .catch(() => {});
