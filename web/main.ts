@@ -567,9 +567,9 @@ function seatHtml(ctx: Ctx, s: SeatView): string {
   const status = v.phase === 'open' ? `<span class="chip ${s.moved ? 'on' : ''}">${s.moved ? 'Moved' : 'Not yet'}</span>` : '';
   const stamp = v.phase === 'final' ? '<span class="stamp">FINAL</span>' : locked || myLock ? '<span class="stamp">LOCKED</span>' : '';
   const td = s.today ? `<span class="td" title="Today’s gift: ${esc(giftName(s.today))}">${giftIcon(s.today, 'gi gi-s')}</span>` : '';
-  const inner = `<span class="hole" aria-hidden="true"></span>${td}<span class="who"><span>${esc(s.name || 'Player')}</span>${s.me ? '<em>(you)</em>' : ''}</span>${gold ? GOLD_BOW : ''}${
+  const inner = `<span class="hole" aria-hidden="true"></span>${td}<span class="who"><span>${esc(s.name || 'Player')}</span>${s.me ? '<em>(you)</em>' : ''}</span>${gold ? GOLD_BOW : ''}<span class="gw">${
     s.gift ? giftIcon(s.gift.type, 'gi gi-m') : giftIcon(null, 'gi gi-m')
-  }<span class="gn">${s.gift ? esc(giftName(s.gift.type)) : 'Revealed at midnight'}</span><span class="pips">${pips}<span>${steals}/${MAX_STEALS} steals</span></span>${status}${stamp}`;
+  }${stamp}</span><span class="gn">${s.gift ? esc(giftName(s.gift.type)) : 'Revealed at midnight'}</span><span class="pips">${pips}<span>${steals}/${MAX_STEALS} steals</span></span>${status}`;
   const cls = `tag${s.me ? ' me' : ''}${gold ? ' gold' : ''}`;
   if (picking && !s.me) {
     if (can.ok) return `<button class="${cls} pickable" data-pick="${s.secs}" aria-label="Steal ${esc(giftName(s.gift?.type))} from ${esc(s.name)}">${inner}</button>`;
