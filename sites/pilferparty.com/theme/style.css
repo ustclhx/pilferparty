@@ -86,8 +86,9 @@ h1{margin:0;line-height:1.02}
 .chip{font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;border:2px solid var(--line);white-space:nowrap}
 .chip.on{background:var(--ink);color:var(--bg)}
 .stamp{position:absolute;right:8px;top:74px;transform:rotate(12deg);border:3px solid var(--red);color:var(--red);font:14px 'Bowlby One','Arial Black',sans-serif;padding:1px 8px;border-radius:6px;background:var(--panel);pointer-events:none}
-/* 手机上吊牌窄：锁章挪到礼物右下角，只压住一角，不盖住半个礼物（金色礼盒多一个蝴蝶结，礼物更靠下） */
-@media (max-width:699px){.tag .stamp{right:2px;top:92px;font-size:12px;padding:0 6px}.tag.gold .stamp{top:110px}}
+/* 礼物图标和锁章包在 .gw 里。电脑上 .gw 不定位，章照旧按整张吊牌放；手机上吊牌窄，章贴在礼物图标右下角，只压住一角，下面给旋转后的章留出空间，不碰礼物名 */
+.tag .gw{display:block;line-height:0}.tag .gw .stamp{line-height:1.4}
+@media (max-width:699px){.tag .gw{position:relative;margin-bottom:10px}.tag .gw .stamp{top:auto;bottom:-10px;right:-34px;font-size:12px;line-height:1.4;padding:0 6px}}
 .tag.pickable{cursor:pointer;box-shadow:0 4px 0 var(--line)}
 .tag.pickable:hover{transform:translateY(-2px)}
 .tag.off .gi-m,.tag.off .gn{opacity:.55}
