@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { join } from 'node:path';
-import { test } from 'node:test';
-import { paidKey, seatIsGold } from '../web/model.ts';
+import { describe, test } from 'node:test';
+import { extraOffers, paidKey, seatIsGold } from '../web/model.ts';
 
 const root = join(import.meta.dirname, '..');
 const main = readFileSync(join(root, 'web', 'main.ts'), 'utf8');
@@ -56,7 +56,8 @@ test('定价页（没有 data-page）点积分包购买按钮：上一次的付�
     readyState: 'complete',
     addEventListener: (type: string, f: (e: unknown) => void) => void (type === 'click' && clicks.push(f)),
     querySelector: () => null,
-    querySelectorAll: (sel: string) => [...(sel.includes('[data-gf-if-paid]') ? [paid] : []), ...(sel.includes('[data-gf-if-pending]') ? [pending] : [])],
+    // 只认页面上真有的属性：选择器逐个精确对上才算找到（写错一个字母就找不到）
+    querySelectorAll: (sel: string) => sel.split(',').flatMap((one) => (one === '[data-gf-if-paid]' ? [paid] : one === '[data-gf-if-pending]' ? [pending] : [])),
   };
   runInNewContext(script, { document, window: {}, navigator: {}, location: { pathname: '/extras', search: '' }, console, TextEncoder, URL, URLSearchParams });
   assert.ok(clicks.length, '页面脚本没有在 document 上监听点击：定价页的积分包按钮点了不会收起旧提示');
@@ -64,4 +65,62 @@ test('定价页（没有 data-page）点积分包购买按钮：上一次的付�
   for (const f of clicks) f({ target });
   assert.equal(paid.hidden, true, '点了积分包购买按钮，上一次的付款成功提示要收起');
   assert.equal(pending.hidden, false, '「付款确认中」不收：钱还没到');
+});
+
+test('不可抢座位淡化的实际取值：图标和名字 0.55，原因文字墨色', () => {
+  assert.match(css, /\.tag\.off \.gi-m,\.tag\.off \.gn\{opacity:\.55\}/);
+  assert.match(css, /\.tag \.why\{[^}]*color:var\(--ink\)/, '「Locked for good」用墨色：红字在深色金底上对比度不够');
+});
+
+describe('装饰能不能买（按钮、确认框、扣积分共用 extraOffers）', () => {
+  const T = 'tbl';
+  const gift = { id: 'tbl.aaaaaaaa.join', type: 'lump-of-coal', steals: 0, locked: false, gold: false };
+  const me = { entry: 'aaaaaaaa', name: 'A', secs: 1, me: true, gift, today: null, moved: false };
+  const view = (phase: 'open' | 'counting' | 'waiting' | 'final', today: string, g = gift) => {
+    const m = { ...me, gift: g };
+    return { phase, today, me: m, seats: [m], state: null };
+  };
+  const find = (o: ReturnType<typeof extraOffers>, k: string) => o.find((x) => x.kind === k);
+
+  test('出手阶段：三样都能买，键按今天、这件礼物', () => {
+    const o = extraOffers(T, view('open', '20261210'), false, {}, '20261224');
+    assert.deepEqual(o.map((x) => [x.kind, x.on]), [['lock', true], ['gold', true], ['big', true]]);
+    assert.equal(find(o, 'lock')!.key, paidKey.lock(T, '20261210', gift.id));
+  });
+  test('结算期间（零点后、这一晚还没结）：金色礼盒、防盗锁不卖，大桌照卖', () => {
+    const o = extraOffers(T, view('counting', '20261211'), false, {}, '20261224');
+    assert.equal(find(o, 'gold')!.on, false);
+    assert.equal(find(o, 'lock')!.on, false);
+    assert.equal(find(o, 'big')!.on, true);
+  });
+  test('跨零点：昨晚打开的确认框里那把锁的键，今天已经不在可买的里面（不扣积分）', () => {
+    const oldKey = find(extraOffers(T, view('open', '20261210'), false, {}, '20261224'), 'lock')!.key;
+    const now = extraOffers(T, view('open', '20261211'), false, {}, '20261224');
+    assert.ok(!now.some((x) => x.key === oldKey && x.on && !x.done));
+  });
+  test('礼物换了：打开时那件的金色礼盒键不再可买', () => {
+    const oldKey = find(extraOffers(T, view('open', '20261210'), false, {}, '20261224'), 'gold')!.key;
+    const now = extraOffers(T, view('open', '20261210', { ...gift, id: 'tbl.aaaaaaaa.20261210' }), false, {}, '20261224');
+    assert.ok(!now.some((x) => x.key === oldKey));
+  });
+  test('平安夜截止后、最终结果出来后：什么都不卖', () => {
+    assert.deepEqual(extraOffers(T, view('counting', '20261225'), false, {}, '20261224'), []);
+    assert.deepEqual(extraOffers(T, view('final', '20261224'), false, {}, '20261224'), []);
+  });
+  test('已经出过手：今晚的锁不卖；买过的标成已买', () => {
+    const k = paidKey.gold(T, gift.id);
+    const o = extraOffers(T, view('open', '20261210'), true, { [k]: { amount: 5, at: 1 } }, '20261224');
+    assert.equal(find(o, 'lock')!.on, false);
+    assert.equal(find(o, 'gold')!.done, true);
+  });
+});
+
+test('页面里扣积分之前一定再核对一次能不能买（旧按钮、旧确认框都过这一道）', () => {
+  const ok = main.slice(main.indexOf("$('[data-ok]', d.el)?.addEventListener"));
+  const spend = ok.indexOf('credits.spend(');
+  const guard = ok.indexOf('offerOpen(ctx, kind, key)');
+  assert.ok(guard > 0 && spend > guard, '确认框的 data-ok 里，GF.credits.spend 之前要先 offerOpen(ctx, kind, key)，不能买了就关框不扣');
+  const buyFn = main.slice(main.indexOf('async function buy('));
+  assert.ok(buyFn.indexOf('offerOpen(ctx, kind, key)') < buyFn.indexOf('dialog('), '打开确认框之前要先 offerOpen');
+  assert.match(main, /const items = offersNow\(ctx\);/, '按钮也用 offersNow 决定能不能点');
 });

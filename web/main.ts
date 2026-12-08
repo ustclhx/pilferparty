@@ -6,7 +6,7 @@ import { CATALOG, FINAL_DAY, MAX_STEALS, MIN_PLAYERS, addDays, dayEnd, isValidTi
 import { EXAMPLE } from './example.ts';
 import { iconSvg } from './icons.ts';
 import { ADJECTIVES, NOUNS, isTableName, randomPick, tableName } from './names.ts';
-import { buildTable, daysBetween, paidKey, rosterChoice, seatIsGold, seatSecs, stealable, unwrapped, type BoardRow, type SeatView, type TableView } from './model.ts';
+import { buildTable, daysBetween, extraOffers, paidKey, rosterChoice, seatIsGold, seatSecs, stealable, unwrapped, type BoardRow, type SeatView, type TableView } from './model.ts';
 import { ARROW_LEGEND, awardLines, chainCaption, chainLabel, refundLines, drawnChains, namer, personalLine, reportLines, type Line, type Names } from './report.ts';
 import { canShareFiles, drawFinal, drawGiftCard, drawReport, shareCanvas } from './share.ts';
 import { EXTRAS, LOCK_FINE_PRINT, PACK_KEYS, type ExtraKind } from './extras.ts';
@@ -614,15 +614,8 @@ function reportHtml(ctx: Ctx): string {
 }
 
 function extrasHtml(ctx: Ctx): string {
-  const v = ctx.view!;
-  const me = v.me;
-  // 平安夜那晚截止以后（圣诞节起）再买装饰不会有任何一晚用上：不显示
-  if (v.phase === 'final' || v.today > FINAL_DAY || !me || !v.seats.includes(me) || !me.gift) return '';
-  const items: { kind: ExtraKind; key: string; done: boolean; on: boolean }[] = [];
-  items.push({ kind: 'lock', key: paidKey.lock(ctx.id, v.today, me.gift.id), done: !!ctx.unlocked[paidKey.lock(ctx.id, v.today, me.gift.id)], on: v.phase === 'open' && !ctx.myMove });
-  // 结算期间（零点后、这一晚还没结）手里那件可能马上被换掉：金色礼盒先不卖，结完再买
-  items.push({ kind: 'gold', key: paidKey.gold(ctx.id, me.gift.id), done: !!me.gift.gold || !!ctx.unlocked[paidKey.gold(ctx.id, me.gift.id)], on: v.phase !== 'counting' });
-  if (!v.state?.big) items.push({ kind: 'big', key: paidKey.big(ctx.id), done: !!ctx.unlocked[paidKey.big(ctx.id)], on: true });
+  const items = offersNow(ctx);
+  if (!items.length) return '';
   return `<h2 class="sec d">Extras</h2><div class="extras">${items
     .map((it) => {
       const x = EXTRAS[it.kind];
@@ -800,9 +793,16 @@ async function shareFinal(ctx: Ctx, btn: HTMLButtonElement) {
   );
 }
 
-/** 页面上的局面还是不是「现在」：过了桌子当地的零点（页面没刷新）就不是了，这时不能再扣积分 */
-function viewIsCurrent(ctx: Ctx): boolean {
-  return localDay(ctx.tz, Date.now()) === ctx.view!.today;
+/** 这一刻能买的装饰（按钮、确认框、扣积分共用 extraOffers）；页面上的局面已经不是今天（过了桌子当地零点还没重读）时一样都不卖 */
+function offersNow(ctx: Ctx) {
+  const v = ctx.view!;
+  if (localDay(ctx.tz, Date.now()) !== v.today) return [];
+  return extraOffers(ctx.id, v, !!ctx.myMove, ctx.unlocked, FINAL_DAY);
+}
+
+/** 这件装饰现在还能按这个键买 */
+function offerOpen(ctx: Ctx, kind: ExtraKind, key: string): boolean {
+  return offersNow(ctx).some((o) => o.kind === kind && o.key === key && o.on && !o.done);
 }
 
 async function buy(ctx: Ctx, kind: ExtraKind) {
@@ -810,11 +810,12 @@ async function buy(ctx: Ctx, kind: ExtraKind) {
   const me = v.me;
   const x = EXTRAS[kind];
   if (!me?.gift) return;
-  if (!viewIsCurrent(ctx)) {
+  // 打开时就定下买的是哪一个（今晚的哪件礼物）；点确认时这个键必须还能买，否则不扣积分
+  const key = offersNow(ctx).find((o) => o.kind === kind)?.key;
+  if (!key || !offerOpen(ctx, kind, key)) {
     await refresh(ctx);
     return;
   }
-  const key = kind === 'lock' ? paidKey.lock(ctx.id, v.today, me.gift.id) : kind === 'gold' ? paidKey.gold(ctx.id, me.gift.id) : paidKey.big(ctx.id);
   const target = kind === 'big' ? `${ctx.name}` : giftName(me.gift.type);
   const text = x
     .confirm(target)
@@ -859,8 +860,8 @@ async function buy(ctx: Ctx, kind: ExtraKind) {
   }
   $('[data-ok]', d.el)?.addEventListener('click', async () => {
     const m = $('[data-m]', d.el)!;
-    // 确认框开着的时候过了零点：这件礼物、今晚的锁可能都对不上了，不扣积分，关掉重新看
-    if (!viewIsCurrent(ctx)) {
+    // 确认框开着的时候过了零点、进了结算、礼物换了：打开时定下的那一个已经不能买，不扣积分，关掉重新看
+    if (!offerOpen(ctx, kind, key)) {
       d.close();
       await refresh(ctx);
       return;

@@ -212,3 +212,36 @@ export function seatIsGold(table: string, s: Pick<SeatView, 'me' | 'gift'>, unlo
   if (!s.gift) return false;
   return s.gift.gold || (s.me && !!unlocked[paidKey.gold(table, s.gift.id)]);
 }
+
+export type ExtraItemKind = 'lock' | 'gold' | 'big';
+export interface ExtraOffer {
+  kind: ExtraItemKind;
+  /** 付费解锁的键（扣积分、核对都用它） */
+  key: string;
+  /** 已经买过 */
+  done: boolean;
+  /** 现在能买 */
+  on: boolean;
+}
+
+/**
+ * 这一刻能买哪些装饰、各自的键：按钮显示、打开确认框、点确认扣积分三处共用，免得页面上的旧按钮、旧确认框绕过限制。
+ * - 平安夜那晚截止后（圣诞节起）、已出最终结果、自己没坐在桌上：什么都不卖。
+ * - 防盗锁：只在出手阶段、今天还没出手时卖（锁的是今晚）。
+ * - 金色礼盒：结算期间（零点后、这一晚还没结）不卖，手里那件可能马上被换掉。
+ * - 大桌：已经是大桌就不列；结算期间照常卖，下一晚生效。
+ */
+export function extraOffers(table: string, v: Pick<TableView, 'phase' | 'today' | 'me' | 'seats' | 'state'>, moved: boolean, unlocked: Record<string, unknown>, finalDay: string): ExtraOffer[] {
+  const me = v.me;
+  if (v.phase === 'final' || v.today > finalDay || !me || !v.seats.includes(me) || !me.gift) return [];
+  const out: ExtraOffer[] = [];
+  const lock = paidKey.lock(table, v.today, me.gift.id);
+  out.push({ kind: 'lock', key: lock, done: !!unlocked[lock], on: v.phase === 'open' && !moved });
+  const gold = paidKey.gold(table, me.gift.id);
+  out.push({ kind: 'gold', key: gold, done: me.gift.gold || !!unlocked[gold], on: v.phase !== 'counting' });
+  if (!v.state?.big) {
+    const big = paidKey.big(table);
+    out.push({ kind: 'big', key: big, done: !!unlocked[big], on: true });
+  }
+  return out;
+}
