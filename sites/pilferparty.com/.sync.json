@@ -4,7 +4,7 @@
   "page:/contact": "2619c9281b5de112",
   "page:/dirty-santa": "e3e22b30bcf4d003",
   "page:/example": "97c47ae00fef7e23",
-  "page:/extras": "2cde2e149b023ce6",
+  "page:/extras": "ad32b8d504dcc141",
   "page:/gift-swap-game": "35738e4eefc66b3c",
   "page:/new": "626fca93bdf61b45",
   "page:/privacy": "6c809431779efe01",
@@ -22,8 +22,8 @@
   "theme:new.html": "f50c6f6717529613",
   "theme:page.html": "733554713cb0e303",
   "theme:pricing.html": "197dc3cd2dd2a09f",
-  "theme:script.js": "69e85a22bf94436b",
-  "theme:style.css": "32ee4e14f8445253",
+  "theme:script.js": "8239e6fc1494fc51",
+  "theme:style.css": "c2e906dfddee03c5",
   "theme:table.html": "ab4c543ef8f05a84",
   "theme:topic.html": "84975df71365a9d3"
 }
