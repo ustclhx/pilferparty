@@ -203,3 +203,12 @@ export const paidKey = {
 export function unwrapped(table: string, entry: string, day: string, catalog: readonly Gift[] = CATALOG): HeldGift {
   return { id: giftInstanceId(table, entry, day), type: dailyGift(catalog, table, entry, day).id, steals: 0, locked: false, gold: false };
 }
+
+/**
+ * 这个座位的吊牌是不是金色：结算后的局面里是金色礼盒（大家都看得到），或者是我自己、这件礼物的金色礼盒我已经付过
+ * （自己当场看到；桌上别人要等今晚结算后的局面）。
+ */
+export function seatIsGold(table: string, s: Pick<SeatView, 'me' | 'gift'>, unlocked: Record<string, unknown>): boolean {
+  if (!s.gift) return false;
+  return s.gift.gold || (s.me && !!unlocked[paidKey.gold(table, s.gift.id)]);
+}

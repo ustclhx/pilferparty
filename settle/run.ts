@@ -263,8 +263,10 @@ export async function runSettlement(ad: Adapter, o: RunOptions): Promise<RunResu
       e.notes = [];
       // 这一晚的防盗锁当时核对不到付款（引擎一次查不全等）：锁没生效，之后再核对，真付了就自动退
       for (const p of e.paid) if (p.key.startsWith('lock:') && (p.key.split(':')[2] ?? '') === day && !paid.some((x) => x.key === p.key)) addCheck(e, { ...p, day });
-      // 用过的付费声明：防盗锁过了那天就没用了；核对到的金色礼盒、大桌已经记进局面
-      e.paid = e.paid.filter((p) => !paid.some((x) => x.key === p.key) && !(p.key.startsWith('lock:') && (p.key.split(':')[2] ?? '') <= day));
+      // 用过的付费声明：防盗锁过了那天就没用了；这一晚截止前付的金色礼盒、大桌已经记进局面。
+      // 截止后才付的（零点后、这一晚还没结时买的）留着，下一晚再算，不能当成用过了丢掉
+      const applied = paid.filter((x) => x.at < cutoff);
+      e.paid = e.paid.filter((p) => !applied.some((x) => x.key === p.key) && !(p.key.startsWith('lock:') && (p.key.split(':')[2] ?? '') <= day));
       day = addDays(day, 1);
     }
     if (state) {

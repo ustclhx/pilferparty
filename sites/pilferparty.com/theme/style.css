@@ -70,7 +70,7 @@ h1{margin:0;line-height:1.02}
 .tag{position:relative;background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:14px 12px 12px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;min-width:0;color:var(--ink);font:inherit}
 .tag.me{box-shadow:0 0 0 4px var(--gold)}
 .tag.gold{background:var(--goldbg);border-color:var(--gold)}
-.tag .bow{display:block;height:22px;margin-bottom:-14px;position:relative;z-index:1;color:var(--line)}
+.tag .bow{display:block;height:22px;margin:-4px 0 0;color:var(--line)}
 .tag .bow svg{display:block}
 .tag.gold .hole{background:var(--gold)}
 .tag .hole{position:absolute;left:12px;top:12px;width:12px;height:12px;border-radius:50%;border:2px solid var(--line);background:var(--bg)}
@@ -88,7 +88,7 @@ h1{margin:0;line-height:1.02}
 .stamp{position:absolute;right:8px;top:74px;transform:rotate(12deg);border:3px solid var(--red);color:var(--red);font:14px 'Bowlby One','Arial Black',sans-serif;padding:1px 8px;border-radius:6px;background:var(--panel);pointer-events:none}
 .tag.pickable{cursor:pointer;box-shadow:0 4px 0 var(--line)}
 .tag.pickable:hover{transform:translateY(-2px)}
-.tag.off{opacity:.6}
+.tag.off>:not(.why):not(.stamp):not(.hole){opacity:.55}
 .tag .why{font-size:13px;font-weight:700;color:var(--red)}
 .tag.open-seat{border-style:dashed;background:transparent;color:var(--muted);justify-content:center;min-height:120px}
 /* 桌子页 */

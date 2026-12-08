@@ -169,6 +169,25 @@ test('paid anti-theft lock counts only if that member\'s credits_history shows t
   }
 });
 
+test('gold wrap paid after midnight, before that night was settled, shows up the next night (not dropped)', async () => {
+  const f = fakeEngine();
+  setupTable(f);
+  const g = giftInstanceId(T, 'aaaaaaaa', 'join');
+  const key = `gold:${T}:${g}`;
+  const MEMBER_A = 'm_0000000000aaaaaaaa';
+  f.rec(creatorOf(MEMBER_A), cutoff + 30_000, { kind: 'paid', key, member: MEMBER_A });
+  f.unlocked.set(MEMBER_A, { [key]: { amount: 5, at: cutoff + 20_000 } });
+  await runSettlement(engineAdapter(f.call, SITE), { site: SITE, by: 'worker', now: cutoff + 60_000 });
+  const s1 = f.data.get(`${COLLECTION}/${T}`)!.value as TableState;
+  assert.equal(s1.day, D);
+  assert.equal(s1.seats.find((x) => x.gift.id === g)!.gift.gold, false, 'paid after that night\'s cutoff: not that night');
+  const next = dayEnd(TZ, '20261211');
+  await runSettlement(engineAdapter(f.call, SITE), { site: SITE, by: 'worker', now: next + 60_000 });
+  const s2 = f.data.get(`${COLLECTION}/${T}`)!.value as TableState;
+  assert.equal(s2.day, '20261211');
+  assert.equal(s2.seats.find((x) => x.gift.id === g)!.gift.gold, true, 'kept for the next night instead of being dropped');
+});
+
 test('a paid claim naming someone else\'s member id is ignored without any lookup', async () => {
   const f = fakeEngine();
   setupTable(f);

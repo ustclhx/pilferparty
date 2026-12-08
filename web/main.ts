@@ -6,7 +6,7 @@ import { CATALOG, FINAL_DAY, MAX_STEALS, MIN_PLAYERS, addDays, dayEnd, isValidTi
 import { EXAMPLE } from './example.ts';
 import { iconSvg } from './icons.ts';
 import { ADJECTIVES, NOUNS, isTableName, randomPick, tableName } from './names.ts';
-import { buildTable, daysBetween, paidKey, rosterChoice, seatSecs, stealable, unwrapped, type BoardRow, type SeatView, type TableView } from './model.ts';
+import { buildTable, daysBetween, paidKey, rosterChoice, seatIsGold, seatSecs, stealable, unwrapped, type BoardRow, type SeatView, type TableView } from './model.ts';
 import { ARROW_LEGEND, awardLines, chainCaption, chainLabel, refundLines, drawnChains, namer, personalLine, reportLines, type Line, type Names } from './report.ts';
 import { canShareFiles, drawFinal, drawGiftCard, drawReport, shareCanvas } from './share.ts';
 import { EXTRAS, LOCK_FINE_PRINT, PACK_KEYS, type ExtraKind } from './extras.ts';
@@ -558,7 +558,7 @@ function seatHtml(ctx: Ctx, s: SeatView): string {
   const v = ctx.view!;
   const picking = ctx.mode === 'steal' && v.phase === 'open';
   const can = stealable(s);
-  const gold = !!s.gift?.gold || (s.me && !!s.gift && !!ctx.unlocked[paidKey.gold(ctx.id, s.gift.id)]);
+  const gold = seatIsGold(ctx.id, s, ctx.unlocked);
   const myLock = s.me && !!s.gift && !!ctx.unlocked[paidKey.lock(ctx.id, v.today, s.gift.id)];
   const locked = !!s.gift && (s.gift.locked || s.gift.steals >= MAX_STEALS);
   const steals = s.gift?.steals ?? 0;
@@ -616,7 +616,8 @@ function reportHtml(ctx: Ctx): string {
 function extrasHtml(ctx: Ctx): string {
   const v = ctx.view!;
   const me = v.me;
-  if (v.phase === 'final' || !me || !v.seats.includes(me) || !me.gift) return '';
+  // 平安夜那晚截止以后（圣诞节起）再买装饰不会有任何一晚用上：不显示
+  if (v.phase === 'final' || v.today > FINAL_DAY || !me || !v.seats.includes(me) || !me.gift) return '';
   const items: { kind: ExtraKind; key: string; done: boolean; on: boolean }[] = [];
   items.push({ kind: 'lock', key: paidKey.lock(ctx.id, v.today, me.gift.id), done: !!ctx.unlocked[paidKey.lock(ctx.id, v.today, me.gift.id)], on: v.phase === 'open' && !ctx.myMove });
   items.push({ kind: 'gold', key: paidKey.gold(ctx.id, me.gift.id), done: !!me.gift.gold || !!ctx.unlocked[paidKey.gold(ctx.id, me.gift.id)], on: true });
@@ -635,8 +636,9 @@ function bind(ctx: Ctx) {
   const root = ctx.root;
   const v = ctx.view!;
   const on = (sel: string, f: (el: HTMLElement) => void) => root.querySelectorAll<HTMLElement>(sel).forEach((el) => el.addEventListener('click', () => f(el)));
-  // 付款成功 / 确认中的提示只在刚从结账页回来那一次显示（引擎显示后已把地址里的标记去掉，刷新不会再出）；入座、拆、抢、买装饰任何一个操作就收起
-  on('[data-join],[data-unwrap],[data-steal],[data-pick],[data-extra]', () => hidePayNotes());
+  // 付款成功的提示只在刚从结账页回来那一次显示（引擎显示后已把地址里的标记去掉，刷新不会再出）；入座、拆、抢、买装饰任何一个操作就收起。
+  // 「付款确认中」不收：钱还没到，要一直告诉他
+  on('[data-join],[data-unwrap],[data-steal],[data-pick],[data-extra]', () => hidePaidNote());
   on('[data-copy]', (el) => copyInvite(ctx, el));
   on('[data-join]', () => void join(ctx));
   if (ctx.example) {
@@ -664,8 +666,8 @@ function bind(ctx: Ctx) {
   on('[data-extra]', (el) => void buy(ctx, el.getAttribute('data-extra') as ExtraKind));
 }
 
-function hidePayNotes() {
-  document.querySelectorAll<HTMLElement>('[data-gf-if-paid],[data-gf-if-pending]').forEach((el) => (el.hidden = true));
+function hidePaidNote() {
+  document.querySelectorAll<HTMLElement>('[data-gf-if-paid]').forEach((el) => (el.hidden = true));
 }
 
 function setMode(ctx: Ctx, mode: Ctx['mode']) {
@@ -961,6 +963,10 @@ function boot() {
   const root = document.querySelector<HTMLElement>('[data-page]');
   const page = root?.getAttribute('data-page');
   if (!root) return;
+  // 任何页面上点积分包的购买按钮（定价页、桌子页的确认框）：上一次的付款成功提示收起，免得这次没付成还挂着
+  document.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement | null)?.closest?.('[data-gf-buy]')) hidePaidNote();
+  });
   if (page === 'table') void initTable(root).catch(() => ($('[data-panel]', root)!.innerHTML = `<p class="note">Couldn’t load this table. Refresh to try again.</p>`));
   else if (page === 'new') initNew(root);
   else if (page === 'example') initExample(root);
