@@ -6,7 +6,8 @@ import { CATALOG, FINAL_DAY, MAX_STEALS, MIN_PLAYERS, addDays, dayEnd, isValidTi
 import { EXAMPLE } from './example.ts';
 import { iconSvg } from './icons.ts';
 import { ADJECTIVES, NOUNS, isTableName, randomPick, tableName } from './names.ts';
-import { buildTable, daysBetween, extraOffers, paidKey, rosterChoice, seatIsGold, seatSecs, stealable, unwrapped, type BoardRow, type SeatView, type TableView } from './model.ts';
+import { confirmSpend, offerOpen, offersNow } from './buy.ts';
+import { buildTable, daysBetween, paidKey, rosterChoice, seatIsGold, seatSecs, stealable, unwrapped, type BoardRow, type SeatView, type TableView } from './model.ts';
 import { ARROW_LEGEND, awardLines, chainCaption, chainLabel, refundLines, drawnChains, namer, personalLine, reportLines, type Line, type Names } from './report.ts';
 import { canShareFiles, drawFinal, drawGiftCard, drawReport, shareCanvas } from './share.ts';
 import { EXTRAS, LOCK_FINE_PRINT, PACK_KEYS, type ExtraKind } from './extras.ts';
@@ -793,18 +794,6 @@ async function shareFinal(ctx: Ctx, btn: HTMLButtonElement) {
   );
 }
 
-/** 这一刻能买的装饰（按钮、确认框、扣积分共用 extraOffers）；页面上的局面已经不是今天（过了桌子当地零点还没重读）时一样都不卖 */
-function offersNow(ctx: Ctx) {
-  const v = ctx.view!;
-  if (localDay(ctx.tz, Date.now()) !== v.today) return [];
-  return extraOffers(ctx.id, v, !!ctx.myMove, ctx.unlocked, FINAL_DAY);
-}
-
-/** 这件装饰现在还能按这个键买 */
-function offerOpen(ctx: Ctx, kind: ExtraKind, key: string): boolean {
-  return offersNow(ctx).some((o) => o.kind === kind && o.key === key && o.on && !o.done);
-}
-
 async function buy(ctx: Ctx, kind: ExtraKind) {
   const v = ctx.view!;
   const me = v.me;
@@ -860,15 +849,16 @@ async function buy(ctx: Ctx, kind: ExtraKind) {
   }
   $('[data-ok]', d.el)?.addEventListener('click', async () => {
     const m = $('[data-m]', d.el)!;
-    // 确认框开着的时候过了零点、进了结算、礼物换了：打开时定下的那一个已经不能买，不扣积分，关掉重新看
-    if (!offerOpen(ctx, kind, key)) {
-      d.close();
-      await refresh(ctx);
-      return;
-    }
     m.textContent = 'Using credits…';
     try {
-      const r = await window.GF!.credits.spend(key, x.credits, x.note(target));
+      // 确认框开着的时候过了零点、进了结算、礼物换了：打开时定下的那一个已经不能买，不扣积分，关掉重新看
+      const res = await confirmSpend(ctx, kind, key, () => window.GF!.credits.spend(key, x.credits, x.note(target)));
+      if (!res.ok) {
+        d.close();
+        await refresh(ctx);
+        return;
+      }
+      const r = res.result;
       if (typeof r.credits === 'number') ctx.credits = r.credits;
       await claimPaid(ctx, [key]);
       d.close();

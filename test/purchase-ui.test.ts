@@ -5,6 +5,8 @@ import { runInNewContext } from 'node:vm';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { extraOffers, paidKey, seatIsGold } from '../web/model.ts';
+import { confirmSpend, offerOpen, offersNow } from '../web/buy.ts';
+import { dayEnd } from '../game/index.ts';
 
 const root = join(import.meta.dirname, '..');
 const main = readFileSync(join(root, 'web', 'main.ts'), 'utf8');
@@ -57,7 +59,7 @@ test('定价页（没有 data-page）点积分包购买按钮：上一次的付�
     addEventListener: (type: string, f: (e: unknown) => void) => void (type === 'click' && clicks.push(f)),
     querySelector: () => null,
     // 只认页面上真有的属性：选择器逐个精确对上才算找到（写错一个字母就找不到）
-    querySelectorAll: (sel: string) => sel.split(',').flatMap((one) => (one === '[data-gf-if-paid]' ? [paid] : one === '[data-gf-if-pending]' ? [pending] : [])),
+    querySelectorAll: (sel: string) => sel.split(',').map((x) => x.trim()).flatMap((one) => (one === '[data-gf-if-paid]' ? [paid] : one === '[data-gf-if-pending]' ? [pending] : [])),
   };
   runInNewContext(script, { document, window: {}, navigator: {}, location: { pathname: '/extras', search: '' }, console, TextEncoder, URL, URLSearchParams });
   assert.ok(clicks.length, '页面脚本没有在 document 上监听点击：定价页的积分包按钮点了不会收起旧提示');
@@ -69,7 +71,7 @@ test('定价页（没有 data-page）点积分包购买按钮：上一次的付�
 
 test('不可抢座位淡化的实际取值：图标和名字 0.55，原因文字墨色', () => {
   assert.match(css, /\.tag\.off \.gi-m,\.tag\.off \.gn\{opacity:\.55\}/);
-  assert.match(css, /\.tag \.why\{[^}]*color:var\(--ink\)/, '「Locked for good」用墨色：红字在深色金底上对比度不够');
+  assert.match(css, /\.tag \.why\{(?:[^}]*;)?color:var\(--ink\)/, '「Locked for good」用墨色：红字在深色金底上对比度不够');
 });
 
 describe('装饰能不能买（按钮、确认框、扣积分共用 extraOffers）', () => {
@@ -115,12 +117,60 @@ describe('装饰能不能买（按钮、确认框、扣积分共用 extraOffers�
   });
 });
 
-test('页面里扣积分之前一定再核对一次能不能买（旧按钮、旧确认框都过这一道）', () => {
+describe('确认框点确认扣积分：打开时定下的那一个现在还能买才扣（模拟开框、拨钟、刷新、再点确认）', () => {
+  const TZ = 'America/Chicago';
+  const gift = { id: 'tbl.aaaaaaaa.join', type: 'lump-of-coal', steals: 0, locked: false, gold: false };
+  const seat = (g = gift) => ({ entry: 'aaaaaaaa', name: 'A', secs: 1, me: true, gift: g, today: null, moved: false });
+  const ctxAt = (phase: 'open' | 'counting', today: string, g = gift) => {
+    const me = seat(g);
+    return { id: 'tbl', tz: TZ, view: { phase, today, me, seats: [me], state: null }, myMove: null, unlocked: {} as Record<string, unknown> };
+  };
+  const noon = (day: string) => dayEnd(TZ, day) - 12 * 3_600_000;
+  const after = (day: string) => dayEnd(TZ, day) + 60_000;
+
+  async function tryBuy(kind: 'lock' | 'gold' | 'big', open: ReturnType<typeof ctxAt>, openAt: number, later: ReturnType<typeof ctxAt>, confirmAt: number) {
+    const key = offersNow(open, openAt).find((o) => o.kind === kind)!.key;
+    assert.ok(offerOpen(open, kind, key, openAt), '打开时能买');
+    let spends = 0;
+    const r = await confirmSpend(later, kind, key, async () => void spends++, confirmAt);
+    return { r, spends };
+  }
+
+  test('零点前打开锁的确认框，过零点、刷新进了结算再点确认：一分不扣', async () => {
+    const { r, spends } = await tryBuy('lock', ctxAt('open', '20261210'), noon('20261210'), ctxAt('counting', '20261211'), after('20261210'));
+    assert.equal(r.ok, false);
+    assert.equal(spends, 0);
+  });
+  test('零点前打开、过零点后页面还没重读就点确认：一分不扣', async () => {
+    const c = ctxAt('open', '20261210');
+    const { r, spends } = await tryBuy('gold', c, noon('20261210'), c, after('20261210'));
+    assert.equal(r.ok, false);
+    assert.equal(spends, 0);
+  });
+  test('结算中刷新后，旧的金色礼盒确认框：一分不扣', async () => {
+    const { spends } = await tryBuy('gold', ctxAt('open', '20261210'), noon('20261210'), ctxAt('counting', '20261211'), after('20261210'));
+    assert.equal(spends, 0);
+  });
+  test('礼物换了以后，旧的金色礼盒确认框：一分不扣', async () => {
+    const { spends } = await tryBuy('gold', ctxAt('open', '20261211'), noon('20261211'), ctxAt('open', '20261211', { ...gift, id: 'tbl.aaaaaaaa.20261211' }), noon('20261211') + 60_000);
+    assert.equal(spends, 0);
+  });
+  test('结算中新开的大桌确认框：照常扣（下一晚生效）', async () => {
+    const c = ctxAt('counting', '20261211');
+    const { r, spends } = await tryBuy('big', c, after('20261210'), c, after('20261210') + 30_000);
+    assert.equal(r.ok, true);
+    assert.equal(spends, 1);
+  });
+  test('白天正常买锁：扣一次', async () => {
+    const c = ctxAt('open', '20261210');
+    const { spends } = await tryBuy('lock', c, noon('20261210'), c, noon('20261210') + 30_000);
+    assert.equal(spends, 1);
+  });
+});
+
+test('页面确认框扣积分走 confirmSpend（不直接调 GF.credits.spend）', () => {
   const ok = main.slice(main.indexOf("$('[data-ok]', d.el)?.addEventListener"));
-  const spend = ok.indexOf('credits.spend(');
-  const guard = ok.indexOf('offerOpen(ctx, kind, key)');
-  assert.ok(guard > 0 && spend > guard, '确认框的 data-ok 里，GF.credits.spend 之前要先 offerOpen(ctx, kind, key)，不能买了就关框不扣');
-  const buyFn = main.slice(main.indexOf('async function buy('));
-  assert.ok(buyFn.indexOf('offerOpen(ctx, kind, key)') < buyFn.indexOf('dialog('), '打开确认框之前要先 offerOpen');
-  assert.match(main, /const items = offersNow\(ctx\);/, '按钮也用 offersNow 决定能不能点');
+  const body = ok.slice(0, ok.indexOf('\n  });'));
+  assert.match(body, /confirmSpend\(ctx, kind, key, \(\) => window\.GF!\.credits\.spend\(/, '扣积分要包在 confirmSpend 里，过期就不扣');
+  assert.equal((main.match(/credits\.spend\(/g) ?? []).length, 1, '页面里只有确认框这一处扣积分');
 });
