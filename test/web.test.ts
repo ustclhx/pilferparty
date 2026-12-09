@@ -125,6 +125,14 @@ test('页面拼出的局面和夜里结算一致：结算后读回结算结果�
   assert.equal(buildTable({ table: T, tz: TZ, created, now: dayEnd(TZ, next) + 60_000, state: st, seats: board(), roster, acted: [] }).phase, 'counting');
 });
 
+test('没答过名册的访客（名册拿不到）看结算后的桌：按入座秒数和名字认座位，不重复、人数不翻倍', () => {
+  const seats: SeatEntry[] = people.map((p) => ({ entry: p.entry, name: p.name, joined: p.at }));
+  const st = settle({ table: { id: T, tz: TZ }, day: D0, cutoff: dayEnd(TZ, D0), prev: null, seats, actions: [], paid: [], catalog: CATALOG });
+  const v = buildTable({ table: T, tz: TZ, created, now: dayEnd(TZ, D0) + 3_600_000, state: st, seats: board(), roster: [], acted: [] });
+  assert.deepEqual(v.seats.map((s) => s.entry), ['aaaa1111', 'bbbb2222', 'cccc3333', 'dddd4444']);
+  for (const s of v.seats) assert.equal(s.gift!.id, st.seats.find((x) => x.entry === s.entry)!.gift.id);
+});
+
 test('不到 3 人等人；已出手按座位榜分数认；抢满 3 次的不能点', () => {
   const two = buildTable({ table: T, tz: TZ, created, now: created + 1000, state: null, seats: board().slice(0, 2), roster, acted: [] });
   assert.equal(two.phase, 'waiting');

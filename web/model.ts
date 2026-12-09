@@ -123,11 +123,19 @@ export function buildTable(i: BuildInput): TableView {
     .slice()
     .sort((a, b) => a.score - b.score);
   const used = new Map<number, number>();
+  // 名册只给答过名册题的人看（还没入座的访客拿不到）：对不上编号时，按入座秒数和名字认结算里的座位
+  const claimed = new Set<string>();
+  const fromState = (secs: number, name: string): string | null => {
+    const same = (state?.seats ?? []).filter((s) => !claimed.has(s.entry) && Math.floor((s.joined - SEAT_EPOCH) / 1000) === secs);
+    const hit = same.find((s) => s.name === name) ?? same[0];
+    return hit ? hit.entry : null;
+  };
   const all: SeatView[] = rows.map((r) => {
     const ids = roster.get(r.score) ?? [];
     const k = used.get(r.score) ?? 0;
     used.set(r.score, k + 1);
-    const entry = ids[k] ?? null;
+    const entry = ids[k] ?? fromState(r.score, r.name);
+    if (entry) claimed.add(entry);
     return { entry, name: r.name, secs: r.score, me: !!r.me, gift: null, today: null, moved: false };
   });
   // 结算里有、座位榜上却没有的（榜被清过）：照结算的座位补上
