@@ -415,7 +415,7 @@ async function refresh(ctx: Ctx) {
     choices.add(c);
     g.pick(GAME, seatsScope(ctx.id), 'roster', c).catch(() => {});
   } else if (rosterField?.mine) choices.add(rosterField.mine);
-  const view = buildTable({ table: ctx.id, tz: ctx.tz, created: ctx.created, now, state, seats: seatsBoard.entries, roster: choices, acted: actedBoard.entries });
+  const view = buildTable({ table: ctx.id, tz: ctx.tz, created: ctx.created, now, state, seats: seatsBoard.entries, roster: choices, me: ctx.me.entry, acted: actedBoard.entries });
   // 自己今天出手了没有：选择统计（服务器原子去重）为准，存档里有这一步的内容
   const mv = save.moves[moveKey(ctx.id, today)] ?? null;
   const movedByTally = mine?.fields?.act?.mine === 'done';

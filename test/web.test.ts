@@ -125,6 +125,103 @@ test('页面拼出的局面和夜里结算一致：结算后读回结算结果�
   assert.equal(buildTable({ table: T, tz: TZ, created, now: dayEnd(TZ, next) + 60_000, state: st, seats: board(), roster, acted: [] }).phase, 'counting');
 });
 
+// 同一秒入座的 Ben 和 Cy 故意倒着排，名字认错就会对不上
+const swapped = (rows: BoardRow[]) => [...rows].sort((x, y) => x.score - y.score || (x.name === 'Cy' ? -1 : 1));
+const byName = (name: string) => people.find((p) => p.name === name)!.entry;
+
+test('没答过名册的访客看结算后的桌：同一秒入座的按名字认座位，不重复、人数不翻倍', () => {
+  const seats: SeatEntry[] = people.map((p) => ({ entry: p.entry, name: p.name, joined: p.at }));
+  const st = settle({ table: { id: T, tz: TZ }, day: D0, cutoff: dayEnd(TZ, D0), prev: null, seats, actions: [], paid: [], catalog: CATALOG });
+  const v = buildTable({ table: T, tz: TZ, created, now: dayEnd(TZ, D0) + 3_600_000, state: st, seats: swapped(board()), roster: [], acted: [] });
+  assert.equal(v.seats.length, 4);
+  for (const s of v.seats) {
+    assert.equal(s.entry, byName(s.name), `${s.name} 认成了别人的座位`);
+    assert.equal(s.gift!.id, st.seats.find((x) => x.entry === s.entry)!.gift.id);
+  }
+});
+
+test('桌满时同一秒入座、没进结算的人不会顶掉已结算的人，也不会拿到他的礼物', () => {
+  const extra = ['e1', 'e2', 'e3', 'e4', 'e5'].map((e, k) => ({ entry: `eeee000${k}`, name: `Extra${e}`, at: created + 10_000 + k * 1000 }));
+  const settledPeople = [...people.filter((p) => p.name !== 'Cy'), ...extra];
+  assert.equal(settledPeople.length, 8);
+  const st = settle({ table: { id: T, tz: TZ }, day: D0, cutoff: dayEnd(TZ, D0), prev: null, seats: settledPeople.map((p) => ({ entry: p.entry, name: p.name, joined: p.at })), actions: [], paid: [], catalog: CATALOG });
+  const rows = swapped([...people, ...extra].map((p) => ({ name: p.name, score: secs(p.at) })));
+  const v = buildTable({ table: T, tz: TZ, created, now: dayEnd(TZ, D0) + 3_600_000, state: st, seats: rows, roster: [], acted: [] });
+  assert.equal(v.seats.length, 8);
+  assert.ok(!v.seats.some((s) => s.name === 'Cy'), 'Cy 没进结算，桌满时应在候补');
+  const ben = v.seats.find((s) => s.name === 'Ben')!;
+  assert.equal(ben.entry, 'bbbb2222');
+  assert.equal(ben.gift!.id, st.seats.find((x) => x.entry === 'bbbb2222')!.gift.id);
+});
+
+test('名册只补到自己那条：本人那行绑本人编号（本人在候补也不会被标成同一秒的别人）', () => {
+  const extra = [0, 1, 2, 3, 4].map((k) => ({ entry: `eeee000${k}`, name: `Extra${k}`, at: created + 10_000 + k * 1000 }));
+  const settledPeople = [...people.filter((p) => p.name !== 'Cy'), ...extra];
+  const st = settle({ table: { id: T, tz: TZ }, day: D0, cutoff: dayEnd(TZ, D0), prev: null, seats: settledPeople.map((p) => ({ entry: p.entry, name: p.name, joined: p.at })), actions: [], paid: [], catalog: CATALOG });
+  const cy = people.find((p) => p.name === 'Cy')!;
+  // 本人 Cy 和已结算的 Ben 同一秒入座，Ben 排在前面
+  const rows = [...people, ...extra].map((p) => ({ name: p.name, score: secs(p.at), ...(p.name === 'Cy' ? { me: true } : {}) }))
+    .sort((x, y) => x.score - y.score || (x.name === 'Ben' ? -1 : 1));
+  const v = buildTable({ table: T, tz: TZ, created, now: dayEnd(TZ, D0) + 3_600_000, state: st, seats: rows, roster: [rosterChoice(secs(cy.at), cy.entry)], me: cy.entry, acted: [] });
+  assert.equal(v.me?.entry, 'cccc3333');
+  assert.equal(v.me?.name, 'Cy');
+  assert.ok(v.overflow.includes(v.me!), '本人没进结算、桌满，应在候补');
+  assert.equal(v.seats.find((s) => s.name === 'Ben')!.entry, 'bbbb2222');
+});
+
+test('访客看结算后的桌：榜上改了昵称的人不重复，仍是结算里的那件礼物', () => {
+  const seats: SeatEntry[] = people.map((p) => ({ entry: p.entry, name: p.name, joined: p.at }));
+  const st = settle({ table: { id: T, tz: TZ }, day: D0, cutoff: dayEnd(TZ, D0), prev: null, seats, actions: [], paid: [], catalog: CATALOG });
+  const rows = board().map((r) => (r.name === 'Ana' ? { ...r, name: 'Annie' } : r));
+  const v = buildTable({ table: T, tz: TZ, created, now: dayEnd(TZ, D0) + 3_600_000, state: st, seats: rows, roster: [], acted: [] });
+  assert.equal(v.seats.length, 4);
+  const ann = v.seats.find((s) => s.entry === 'aaaa1111')!;
+  assert.equal(ann.gift!.id, st.seats.find((x) => x.entry === 'aaaa1111')!.gift.id);
+});
+
+test('名册只缺同一秒的一个人：名册里有的人照样对上礼物，缺的那个才是未知', () => {
+  const at = created + 3000;
+  const trio = [
+    { entry: 'ffff0001', name: 'Fay', at },
+    { entry: 'ffff0002', name: 'Gus', at },
+    { entry: 'ffff0003', name: 'Hal', at },
+  ];
+  const rows = [...people, ...trio].map((p) => ({ name: p.name, score: secs(p.at) }));
+  const partial = [...roster, rosterChoice(secs(at), 'ffff0001'), rosterChoice(secs(at), 'ffff0002')];
+  const v = buildTable({ table: T, tz: TZ, created, now: created + 3_600_000, state: null, seats: rows, roster: partial, acted: [] });
+  assert.equal(v.seats.length, 7);
+  const same = v.seats.filter((s) => s.secs === secs(at));
+  assert.deepEqual(same.map((s) => [s.name, s.entry]).sort(), [['Fay', 'ffff0001'], ['Gus', 'ffff0002'], ['Hal', null]]);
+  for (const s of v.seats.filter((x) => x.entry)) assert.ok(s.gift, `${s.name} 应有礼物`);
+});
+
+test('桌满时同一秒的 Ben 进了结算、Cy 在候补，Ben 的榜单行没了：访客看到的是结算里的 Ben，Cy 不会拿着 Ben 的礼物', () => {
+  const extra = [0, 1, 2, 3, 4].map((k) => ({ entry: `eeee000${k}`, name: `Extra${k}`, at: created + 10_000 + k * 1000 }));
+  const settledPeople = [...people.filter((p) => p.name !== 'Cy'), ...extra];
+  const st = settle({ table: { id: T, tz: TZ }, day: D0, cutoff: dayEnd(TZ, D0), prev: null, seats: settledPeople.map((p) => ({ entry: p.entry, name: p.name, joined: p.at })), actions: [], paid: [], catalog: CATALOG });
+  const rows = [...people, ...extra].filter((p) => p.name !== 'Ben').map((p) => ({ name: p.name, score: secs(p.at) }));
+  const v = buildTable({ table: T, tz: TZ, created, now: dayEnd(TZ, D0) + 3_600_000, state: st, seats: rows, roster: [], acted: [] });
+  assert.equal(v.seats.length, 8);
+  const ben = v.seats.find((s) => s.entry === 'bbbb2222')!;
+  assert.equal(ben.name, 'Ben');
+  assert.ok(!v.seats.some((s) => s.name === 'Cy'), 'Cy 在候补，不该出现在桌上');
+});
+
+test('本人的榜单行被清后重新入座、和别人同一秒，名册只记着旧秒数：仍认出本人，不会让她再入座', () => {
+  const seats: SeatEntry[] = people.map((p) => ({ entry: p.entry, name: p.name, joined: p.at }));
+  const st = settle({ table: { id: T, tz: TZ }, day: D0, cutoff: dayEnd(TZ, D0), prev: null, seats, actions: [], paid: [], catalog: CATALOG });
+  const di = people.find((p) => p.name === 'Di')!;
+  // Ana 重新入座，和 Di 同一秒；Di 改了名
+  const rows = board().filter((r) => r.name !== 'Ana').map((r) => (r.name === 'Di' ? { ...r, name: 'Dee' } : r));
+  rows.push({ name: 'Ana', score: secs(di.at), me: true });
+  const ana = people.find((p) => p.name === 'Ana')!;
+  const v = buildTable({ table: T, tz: TZ, created, now: dayEnd(TZ, D0) + 3_600_000, state: st, seats: rows, roster: [rosterChoice(secs(ana.at), ana.entry)], me: ana.entry, acted: [] });
+  assert.equal(v.me?.entry, 'aaaa1111');
+  assert.ok(v.seats.includes(v.me!), '本人应在座');
+  assert.equal(v.seats.filter((s) => s.entry === 'aaaa1111').length, 1);
+  assert.equal(v.seats.length, 4);
+});
+
 test('不到 3 人等人；已出手按座位榜分数认；抢满 3 次的不能点', () => {
   const two = buildTable({ table: T, tz: TZ, created, now: created + 1000, state: null, seats: board().slice(0, 2), roster, acted: [] });
   assert.equal(two.phase, 'waiting');
