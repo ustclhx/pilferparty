@@ -169,6 +169,32 @@ test('名册只补到自己那条：本人那行绑本人编号（本人在候�
   assert.equal(v.seats.find((s) => s.name === 'Ben')!.entry, 'bbbb2222');
 });
 
+test('访客看结算后的桌：榜上改了昵称的人不重复，仍是结算里的那件礼物', () => {
+  const seats: SeatEntry[] = people.map((p) => ({ entry: p.entry, name: p.name, joined: p.at }));
+  const st = settle({ table: { id: T, tz: TZ }, day: D0, cutoff: dayEnd(TZ, D0), prev: null, seats, actions: [], paid: [], catalog: CATALOG });
+  const rows = board().map((r) => (r.name === 'Ana' ? { ...r, name: 'Annie' } : r));
+  const v = buildTable({ table: T, tz: TZ, created, now: dayEnd(TZ, D0) + 3_600_000, state: st, seats: rows, roster: [], acted: [] });
+  assert.equal(v.seats.length, 4);
+  const ann = v.seats.find((s) => s.entry === 'aaaa1111')!;
+  assert.equal(ann.gift!.id, st.seats.find((x) => x.entry === 'aaaa1111')!.gift.id);
+});
+
+test('名册只缺同一秒的一个人：名册里有的人照样对上礼物，缺的那个才是未知', () => {
+  const at = created + 3000;
+  const trio = [
+    { entry: 'ffff0001', name: 'Fay', at },
+    { entry: 'ffff0002', name: 'Gus', at },
+    { entry: 'ffff0003', name: 'Hal', at },
+  ];
+  const rows = [...people, ...trio].map((p) => ({ name: p.name, score: secs(p.at) }));
+  const partial = [...roster, rosterChoice(secs(at), 'ffff0001'), rosterChoice(secs(at), 'ffff0002')];
+  const v = buildTable({ table: T, tz: TZ, created, now: created + 3_600_000, state: null, seats: rows, roster: partial, acted: [] });
+  assert.equal(v.seats.length, 7);
+  const same = v.seats.filter((s) => s.secs === secs(at));
+  assert.deepEqual(same.map((s) => [s.name, s.entry]).sort(), [['Fay', 'ffff0001'], ['Gus', 'ffff0002'], ['Hal', null]]);
+  for (const s of v.seats.filter((x) => x.entry)) assert.ok(s.gift, `${s.name} 应有礼物`);
+});
+
 test('不到 3 人等人；已出手按座位榜分数认；抢满 3 次的不能点', () => {
   const two = buildTable({ table: T, tz: TZ, created, now: created + 1000, state: null, seats: board().slice(0, 2), roster, acted: [] });
   assert.equal(two.phase, 'waiting');
