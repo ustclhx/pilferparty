@@ -101,6 +101,8 @@ export interface BuildInput {
   state: TableState | null;
   seats: BoardRow[];
   roster: Iterable<string>;
+  /** 本人的玩家编号（没有就不传） */
+  me?: string | null;
   acted: BoardRow[];
   catalog?: readonly Gift[];
 }
@@ -122,22 +124,34 @@ export function buildTable(i: BuildInput): TableView {
     .filter((r) => Number.isFinite(r.score))
     .slice()
     .sort((a, b) => a.score - b.score);
-  const used = new Map<number, number>();
-  // 名册只给答过名册题的人看（还没入座的访客拿不到）：对不上编号时，按入座秒数和名字认结算里的座位
-  const claimed = new Set<string>();
-  const fromState = (secs: number, name: string): string | null => {
-    const same = (state?.seats ?? []).filter((s) => !claimed.has(s.entry) && Math.floor((s.joined - SEAT_EPOCH) / 1000) === secs);
-    const hit = same.find((s) => s.name === name) ?? same[0];
-    return hit ? hit.entry : null;
-  };
-  const all: SeatView[] = rows.map((r) => {
-    const ids = roster.get(r.score) ?? [];
-    const k = used.get(r.score) ?? 0;
-    used.set(r.score, k + 1);
-    const entry = ids[k] ?? fromState(r.score, r.name);
-    if (entry) claimed.add(entry);
-    return { entry, name: r.name, secs: r.score, me: !!r.me, gift: null, today: null, moved: false };
-  });
+  // 同一秒入座的一组：名册里这一秒的编号够数，就按编号依次对上（入座玩家都拿得到完整名册）。
+  // 不够数（名册只给答过名册题的人看，访客拿不到；或只补到自己那条）：先把本人编号绑到本人那行，
+  // 再按名字认结算里这一秒的座位；认不出的留空，不猜。
+  const secsOf = (joined: number) => Math.floor((joined - SEAT_EPOCH) / 1000);
+  const groups = new Map<number, BoardRow[]>();
+  for (const r of rows) groups.set(r.score, [...(groups.get(r.score) ?? []), r]);
+  const entryOf = new Map<BoardRow, string | null>();
+  for (const [secs, group] of groups) {
+    const ids = roster.get(secs) ?? [];
+    if (ids.length >= group.length) {
+      group.forEach((r, k) => entryOf.set(r, ids[k]!));
+      continue;
+    }
+    const settled = (state?.seats ?? []).filter((s) => secsOf(s.joined) === secs);
+    const taken = new Set<string>();
+    const mine = group.find((r) => r.me);
+    if (mine && i.me && (ids.includes(i.me) || settled.some((s) => s.entry === i.me))) {
+      entryOf.set(mine, i.me);
+      taken.add(i.me);
+    }
+    for (const r of group) {
+      if (entryOf.has(r)) continue;
+      const hit = settled.find((s) => !taken.has(s.entry) && s.name === r.name);
+      entryOf.set(r, hit?.entry ?? null);
+      if (hit) taken.add(hit.entry);
+    }
+  }
+  const all: SeatView[] = rows.map((r) => ({ entry: entryOf.get(r) ?? null, name: r.name, secs: r.score, me: !!r.me, gift: null, today: null, moved: false }));
   // 结算里有、座位榜上却没有的（榜被清过）：照结算的座位补上
   const onBoard = new Set(all.map((s) => s.entry).filter(Boolean));
   for (const s of state?.seats ?? []) {
