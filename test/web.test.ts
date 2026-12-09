@@ -195,6 +195,33 @@ test('名册只缺同一秒的一个人：名册里有的人照样对上礼物�
   for (const s of v.seats.filter((x) => x.entry)) assert.ok(s.gift, `${s.name} 应有礼物`);
 });
 
+test('桌满时同一秒的 Ben 进了结算、Cy 在候补，Ben 的榜单行没了：访客看到的是结算里的 Ben，Cy 不会拿着 Ben 的礼物', () => {
+  const extra = [0, 1, 2, 3, 4].map((k) => ({ entry: `eeee000${k}`, name: `Extra${k}`, at: created + 10_000 + k * 1000 }));
+  const settledPeople = [...people.filter((p) => p.name !== 'Cy'), ...extra];
+  const st = settle({ table: { id: T, tz: TZ }, day: D0, cutoff: dayEnd(TZ, D0), prev: null, seats: settledPeople.map((p) => ({ entry: p.entry, name: p.name, joined: p.at })), actions: [], paid: [], catalog: CATALOG });
+  const rows = [...people, ...extra].filter((p) => p.name !== 'Ben').map((p) => ({ name: p.name, score: secs(p.at) }));
+  const v = buildTable({ table: T, tz: TZ, created, now: dayEnd(TZ, D0) + 3_600_000, state: st, seats: rows, roster: [], acted: [] });
+  assert.equal(v.seats.length, 8);
+  const ben = v.seats.find((s) => s.entry === 'bbbb2222')!;
+  assert.equal(ben.name, 'Ben');
+  assert.ok(!v.seats.some((s) => s.name === 'Cy'), 'Cy 在候补，不该出现在桌上');
+});
+
+test('本人的榜单行被清后重新入座、和别人同一秒，名册只记着旧秒数：仍认出本人，不会让她再入座', () => {
+  const seats: SeatEntry[] = people.map((p) => ({ entry: p.entry, name: p.name, joined: p.at }));
+  const st = settle({ table: { id: T, tz: TZ }, day: D0, cutoff: dayEnd(TZ, D0), prev: null, seats, actions: [], paid: [], catalog: CATALOG });
+  const di = people.find((p) => p.name === 'Di')!;
+  // Ana 重新入座，和 Di 同一秒；Di 改了名
+  const rows = board().filter((r) => r.name !== 'Ana').map((r) => (r.name === 'Di' ? { ...r, name: 'Dee' } : r));
+  rows.push({ name: 'Ana', score: secs(di.at), me: true });
+  const ana = people.find((p) => p.name === 'Ana')!;
+  const v = buildTable({ table: T, tz: TZ, created, now: dayEnd(TZ, D0) + 3_600_000, state: st, seats: rows, roster: [rosterChoice(secs(ana.at), ana.entry)], me: ana.entry, acted: [] });
+  assert.equal(v.me?.entry, 'aaaa1111');
+  assert.ok(v.seats.includes(v.me!), '本人应在座');
+  assert.equal(v.seats.filter((s) => s.entry === 'aaaa1111').length, 1);
+  assert.equal(v.seats.length, 4);
+});
+
 test('不到 3 人等人；已出手按座位榜分数认；抢满 3 次的不能点', () => {
   const two = buildTable({ table: T, tz: TZ, created, now: created + 1000, state: null, seats: board().slice(0, 2), roster, acted: [] });
   assert.equal(two.phase, 'waiting');

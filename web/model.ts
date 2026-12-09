@@ -8,6 +8,7 @@ import {
   MAX_STEALS,
   MIN_PLAYERS,
   addDays,
+  dayEnd,
   dailyGift,
   giftInstanceId,
   joinGift,
@@ -125,14 +126,17 @@ export function buildTable(i: BuildInput): TableView {
     .slice()
     .sort((a, b) => a.score - b.score);
   // 同一秒入座的一组：名册里这一秒的编号够数，就按编号依次对上（入座玩家都拿得到完整名册）。
-  // 不够数（名册只给答过名册题的人看，访客拿不到；或只补到自己那条），依次：
-  //   本人那行绑本人编号 → 按名字认结算里这一秒的座位 → 剩下的行和剩下的已知编号（名册 + 结算）一样多就按顺序对上；
-  //   不一样多：名册里有的编号按顺序对上，还没认上的结算座位照结算显示（下面补上），同样多的榜单行不再重复算，其余是新座位（编号未知）。
+  // 不够数（名册只给答过名册题的人看，访客拿不到；或只补到自己那条），只认能确认的，不按数量猜：
+  //   榜上标了本人的那行 = 本人编号（不管名册记的是哪一秒）→ 按名字认结算里这一秒的座位 → 名册里有的编号按顺序对上；
+  //   还认不出的行：在上次结算截止前入座的，要么已在结算里（照结算显示），要么当时桌满在候补，都不再另算一张卡；
+  //   截止后才入座的是新座位（编号未知、不能抢）。
   const secsOf = (joined: number) => Math.floor((joined - SEAT_EPOCH) / 1000);
+  const cutoffSecs = state ? secsOf(dayEnd(i.tz, state.day)) : -1;
   const groups = new Map<number, BoardRow[]>();
   for (const r of rows) groups.set(r.score, [...(groups.get(r.score) ?? []), r]);
   const entryOf = new Map<BoardRow, string | null>();
-  const covered = new Set<BoardRow>();
+  const dropped = new Set<BoardRow>();
+  const mineRow = i.me ? rows.find((r) => r.me) : undefined;
   for (const [secs, group] of groups) {
     const ids = roster.get(secs) ?? [];
     if (ids.length >= group.length) {
@@ -140,30 +144,29 @@ export function buildTable(i: BuildInput): TableView {
       continue;
     }
     const settled = (state?.seats ?? []).filter((s) => secsOf(s.joined) === secs);
-    const taken = new Set<string>();
+    const taken = new Set<string>(i.me ? [i.me] : []);
     const bind = (r: BoardRow, entry: string) => {
       entryOf.set(r, entry);
       taken.add(entry);
     };
-    const mine = group.find((r) => r.me);
-    if (mine && i.me && (ids.includes(i.me) || settled.some((s) => s.entry === i.me))) bind(mine, i.me);
     for (const r of group) {
-      if (entryOf.has(r)) continue;
+      if (r === mineRow) {
+        entryOf.set(r, i.me!);
+        continue;
+      }
       const hit = settled.find((s) => !taken.has(s.entry) && s.name === r.name);
       if (hit) bind(r, hit.entry);
     }
-    const left = group.filter((r) => !entryOf.has(r));
-    const known = [...new Set([...ids, ...settled.map((s) => s.entry)])].filter((e) => !taken.has(e)).sort();
-    if (left.length === known.length) {
-      left.forEach((r, k) => bind(r, known[k]!));
-      continue;
-    }
     const fromRoster = ids.filter((e) => !taken.has(e));
-    left.forEach((r, k) => (k < fromRoster.length ? bind(r, fromRoster[k]!) : entryOf.set(r, null)));
-    const unseen = settled.filter((s) => !taken.has(s.entry)).length;
-    for (const r of left.filter((x) => entryOf.get(x) === null).slice(0, unseen)) covered.add(r);
+    for (const r of group) {
+      if (entryOf.has(r)) continue;
+      const e = fromRoster.shift();
+      if (e) bind(r, e);
+      else if (secs < cutoffSecs) dropped.add(r);
+      else entryOf.set(r, null);
+    }
   }
-  const all: SeatView[] = rows.filter((r) => !covered.has(r)).map((r) => ({ entry: entryOf.get(r) ?? null, name: r.name, secs: r.score, me: !!r.me, gift: null, today: null, moved: false }));
+  const all: SeatView[] = rows.filter((r) => !dropped.has(r)).map((r) => ({ entry: entryOf.get(r) ?? null, name: r.name, secs: r.score, me: !!r.me, gift: null, today: null, moved: false }));
   // 结算里有、座位榜上却没有的（榜被清过）：照结算的座位补上
   const onBoard = new Set(all.map((s) => s.entry).filter(Boolean));
   for (const s of state?.seats ?? []) {
