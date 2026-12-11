@@ -238,7 +238,9 @@ describe('收款关着（引擎 paused.pay）：不留买不了的入口，打�
     const body = main.slice(main.indexOf('async function buy('));
     const ask = body.indexOf('window.GF!.refresh()');
     const again = body.indexOf('!offerOpen(ctx, kind, key)', ask);
-    assert.ok(ask > 0 && again > ask && body.indexOf('dialog(') > again);
+    assert.ok(ask > 0 && again > ask && body.indexOf('const d = dialog(') > again);
+    const unknown = body.indexOf('if (!m?.paused) {');
+    assert.ok(unknown > ask && unknown < again && /return;/.test(body.slice(unknown, again)), '没问到账号状态：提示重试，不开购买框');
     const guard = body.indexOf('if (ctx.busy) return;');
     assert.ok(guard > 0 && guard < ask, '等服务器回话时要挡住连点，不然慢网会弹出两个确认框');
   });
