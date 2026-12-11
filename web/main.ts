@@ -366,6 +366,8 @@ async function initTable(root: HTMLElement) {
     report: null,
     busy: false,
     credits: null,
+    // 还没问到收款开关时按关着算：第一次打开就碰上服务器出错，不出装饰和买积分的入口（预览里没有账号，照常显示）
+    payPaused: !preview(),
   };
   // 积分或收款开关变了（买完回来、花了积分、登录、站长开关收款）：引擎发 gf:me，跟着更新
   document.addEventListener('gf:me', (e) => {

@@ -234,6 +234,15 @@ describe('收款关着（引擎 paused.pay）：不留买不了的入口，打�
     await paint({ logged_in: false, paused: { pay: true } }, false);
     assert.deepEqual([open.hidden, unknown.hidden], [true, true]);
   });
+  test('第一次打开就没问到账号状态：座位认得出（排行榜另有本人标记），装饰区也一样都不出', () => {
+    const table = main.slice(main.indexOf('async function initTable('), main.indexOf('await refresh(ctx);'));
+    assert.match(table, /payPaused: !preview\(\)/, '桌子页开头要按收款关着算，问到了再改');
+    const c = { payPaused: true as boolean | undefined, credits: null as number | null };
+    assert.equal(setAccount(c, {}), false, '引擎问不到时回的状态没有 credits 和 paused：不改动');
+    assert.deepEqual(kinds(c), []);
+    setAccount(c, { credits: 0, paused: { pay: false } });
+    assert.deepEqual(kinds(c), ['lock', 'gold', 'big']);
+  });
   test('开确认框前重新问服务器，再验一次还能不能买，然后才开框', () => {
     const body = main.slice(main.indexOf('async function buy('));
     const ask = body.indexOf('window.GF!.refresh()');
