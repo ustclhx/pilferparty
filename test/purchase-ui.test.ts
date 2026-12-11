@@ -209,10 +209,37 @@ describe('收款关着（引擎 paused.pay）：不留买不了的入口，打�
     assert.equal(c.payPaused, true);
     assert.equal(setAccount(c, { credits: 0, paused: { pay: false } }), true);
   });
+  test('定价页没问到账号状态（503）：购买按钮藏着、出重试说明；问到了就跟着引擎走（跑打包好的页面脚本）', async () => {
+    const script = readFileSync(join(root, 'sites', 'pilferparty.com', 'theme', 'script.js'), 'utf8');
+    const open = { hidden: true };
+    const unknown = { hidden: true };
+    const on: ((e: unknown) => void)[] = [];
+    const document = {
+      readyState: 'complete',
+      addEventListener: (type: string, f: (e: unknown) => void) => void (type === 'gf:me' && on.push(f)),
+      querySelector: () => null,
+      querySelectorAll: (sel: string) => (sel === '[data-gf-if-open="pay"]' ? [open] : sel === '[data-pay-unknown]' ? [unknown] : []),
+    };
+    runInNewContext(script, { document, window: {}, navigator: {}, location: { pathname: '/extras', search: '' }, console, TextEncoder, URL, URLSearchParams, queueMicrotask });
+    assert.ok(on.length, '页面脚本要监听 gf:me');
+    const paint = async (detail: object, engineShows: boolean) => {
+      for (const f of on) f({ detail });
+      open.hidden = !engineShows; // 引擎先发 gf:me，再按状态显隐
+      await Promise.resolve();
+    };
+    await paint({ logged_in: false }, true);
+    assert.deepEqual([open.hidden, unknown.hidden], [true, false]);
+    await paint({ logged_in: false, paused: { pay: false } }, true);
+    assert.deepEqual([open.hidden, unknown.hidden], [false, true]);
+    await paint({ logged_in: false, paused: { pay: true } }, false);
+    assert.deepEqual([open.hidden, unknown.hidden], [true, true]);
+  });
   test('开确认框前重新问服务器，再验一次还能不能买，然后才开框', () => {
     const body = main.slice(main.indexOf('async function buy('));
     const ask = body.indexOf('window.GF!.refresh()');
     const again = body.indexOf('!offerOpen(ctx, kind, key)', ask);
     assert.ok(ask > 0 && again > ask && body.indexOf('dialog(') > again);
+    const guard = body.indexOf('if (ctx.busy) return;');
+    assert.ok(guard > 0 && guard < ask, '等服务器回话时要挡住连点，不然慢网会弹出两个确认框');
   });
 });
