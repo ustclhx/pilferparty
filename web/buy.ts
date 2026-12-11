@@ -36,3 +36,13 @@ export async function confirmSpend<R>(ctx: BuyCtx, kind: ExtraItemKind, key: str
   if (!offerOpen(ctx, kind, key, now)) return { ok: false, why: 'stale' };
   return { ok: true, result: await spend() };
 }
+
+/** 把引擎给的账号状态（余额、收款开关）记进来；有一样变了返回 true（页面要重画装饰区） */
+export function setAccount(ctx: Pick<BuyCtx, 'credits' | 'payPaused'>, me: { credits?: number; paused?: { pay?: boolean } }): boolean {
+  const credits = typeof me.credits === 'number' ? me.credits : ctx.credits;
+  const payPaused = me.paused ? !!me.paused.pay : ctx.payPaused;
+  const changed = credits !== ctx.credits || !!payPaused !== !!ctx.payPaused;
+  ctx.credits = credits;
+  ctx.payPaused = payPaused;
+  return changed;
+}

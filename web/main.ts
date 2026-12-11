@@ -6,7 +6,7 @@ import { CATALOG, FINAL_DAY, MAX_STEALS, MIN_PLAYERS, addDays, dayEnd, isValidTi
 import { EXAMPLE } from './example.ts';
 import { iconSvg } from './icons.ts';
 import { ADJECTIVES, NOUNS, isTableName, randomPick, tableName } from './names.ts';
-import { confirmSpend, offerOpen, offersNow } from './buy.ts';
+import { confirmSpend, offerOpen, offersNow, setAccount } from './buy.ts';
 import { buildTable, daysBetween, paidKey, rosterChoice, seatIsGold, seatSecs, stealable, unwrapped, type BoardRow, type SeatView, type TableView } from './model.ts';
 import { ARROW_LEGEND, awardLines, chainCaption, chainLabel, refundLines, drawnChains, namer, personalLine, reportLines, type Line, type Names } from './report.ts';
 import { canShareFiles, drawFinal, drawGiftCard, drawReport, shareCanvas } from './share.ts';
@@ -365,15 +365,10 @@ async function initTable(root: HTMLElement) {
     busy: false,
     credits: null,
   };
-  // 积分变了（买完回来、花了积分、登录）：引擎发 gf:me，更新余额
+  // 积分或收款开关变了（买完回来、花了积分、登录、站长开关收款）：引擎发 gf:me，跟着更新
   document.addEventListener('gf:me', (e) => {
     const me = (e as CustomEvent<GfMe>).detail;
-    const c = me?.credits;
-    if (me?.paused) ctx.payPaused = !!me.paused.pay;
-    if (typeof c === 'number' && c !== ctx.credits) {
-      ctx.credits = c;
-      if (ctx.view && !ctx.busy && ctx.mode === 'idle') render(ctx);
-    }
+    if (me && setAccount(ctx, me) && ctx.view && !ctx.busy && ctx.mode === 'idle') render(ctx);
   });
   await refresh(ctx);
   if (params.get('join') === '1' && !ctx.view?.me) $<HTMLInputElement>('[data-seat-name]', root)?.focus();
@@ -437,9 +432,8 @@ async function refresh(ctx: Ctx) {
   ctx.report = reportDay && reportDay !== state?.day && /^\d{8}$/.test(reportDay) ? await readState(`${ctx.id}-${reportDay}`) : state;
   if (ctx.me.member && window.GF) {
     try {
-      const m = await window.GF.me();
-      ctx.credits = typeof m.credits === 'number' ? m.credits : null;
-      ctx.payPaused = !!m.paused?.pay;
+      // GF.me() 整页只问一次服务器；再次刷新要重新问，余额和收款开关才是现在的
+      setAccount(ctx, await (ctx.credits !== null && window.GF.refresh ? window.GF.refresh() : window.GF.me()));
     } catch {
       /* 余额拿不到就不显示 */
     }
@@ -812,20 +806,24 @@ async function buy(ctx: Ctx, kind: ExtraKind) {
     await refresh(ctx);
     return;
   }
+  const signedIn = !!window.GF && !!ctx.me.member;
+  if (signedIn) {
+    try {
+      setAccount(ctx, await (window.GF!.refresh ? window.GF!.refresh() : window.GF!.me()));
+    } catch {
+      /* 用上次的余额 */
+    }
+    // 刚问到的余额、收款开关可能和按钮画出来时不一样：买不了了就不开框，重新画
+    if (!offerOpen(ctx, kind, key)) {
+      await refresh(ctx);
+      return;
+    }
+  }
   const target = kind === 'big' ? `${ctx.name}` : giftName(me.gift.type);
   const text = x
     .confirm(target)
     .map((t, i) => `<p class="${kind === 'lock' && i === 3 ? 'warn' : ''}">${esc(t)}</p>`)
     .join('');
-  const signedIn = !!window.GF && !!ctx.me.member;
-  if (signedIn) {
-    try {
-      const m = await window.GF!.me();
-      if (typeof m.credits === 'number') ctx.credits = m.credits;
-    } catch {
-      /* 用上次的余额 */
-    }
-  }
   const have = ctx.credits ?? 0;
   const enough = signedIn && have >= x.credits;
   let action: string;

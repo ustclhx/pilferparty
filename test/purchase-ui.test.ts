@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { extraOffers, paidKey, seatIsGold } from '../web/model.ts';
-import { confirmSpend, offerOpen, offersNow } from '../web/buy.ts';
+import { confirmSpend, offerOpen, offersNow, setAccount } from '../web/buy.ts';
 import { dayEnd } from '../game/index.ts';
 
 const root = join(import.meta.dirname, '..');
@@ -193,10 +193,26 @@ describe('收款关着（引擎 paused.pay）：不留买不了的入口，打�
     assert.deepEqual(kinds({ payPaused: true, credits: 0, unlocked: { [paidKey.gold('tbl', gift.id)]: { amount: 5, at: 1 } } }), ['gold']);
   });
   test('桌子页两处都读收款开关；定价页的说明和登录提示都跟着开关走', () => {
-    assert.match(main, /ctx\.payPaused = !!m\.paused\?\.pay/);
     assert.match(main, /ctx\.payPaused \? '' : ' · <a href="\/extras#packs-h">Buy credits/);
     const html = readFileSync(join(root, 'sites', 'pilferparty.com', 'theme', 'pricing.html'), 'utf8');
     assert.match(html, /data-gf-if-paused="pay" hidden>\{\{ content\.paused_note \}\}/);
     assert.match(html, /data-gf-if-open="pay" hidden><p class="note" data-gf-if-guest/);
+    assert.match(html, /data-gf-if-open="pay" hidden><button[^>]*data-gf-buy/, '购买按钮默认藏着，问到收款开着才出来');
+    assert.match(html, /<b>\{\{ p\.credits \}\} credits<\/b><span class="pack-price" data-gf-price="\{\{ p\.key \}\}">\{\{ p\.price \}\}<\/span><div data-gf-if-open/, '积分数和价格不跟着藏：收款关着也要看得到卖什么、多少钱');
+  });
+  test('只有收款开关变、余额没变：也算变了（要重画）；没带开关的状态不改动原来的', () => {
+    const c: { credits: number | null; payPaused?: boolean } = { credits: 0, payPaused: false };
+    assert.equal(setAccount(c, { credits: 0, paused: { pay: true } }), true);
+    assert.equal(c.payPaused, true);
+    assert.equal(setAccount(c, { credits: 0, paused: { pay: true } }), false);
+    assert.equal(setAccount(c, { credits: 0 }), false);
+    assert.equal(c.payPaused, true);
+    assert.equal(setAccount(c, { credits: 0, paused: { pay: false } }), true);
+  });
+  test('开确认框前重新问服务器，再验一次还能不能买，然后才开框', () => {
+    const body = main.slice(main.indexOf('async function buy('));
+    const ask = body.indexOf('window.GF!.refresh()');
+    const again = body.indexOf('!offerOpen(ctx, kind, key)', ask);
+    assert.ok(ask > 0 && again > ask && body.indexOf('dialog(') > again);
   });
 });
