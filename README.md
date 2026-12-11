@@ -15,7 +15,7 @@
   - `local.ts`：本机后备，`npm run settle:local`；云端 2 小时内跑过就退出。
   - `run.ts`：两边共用的一次运行；`adapter.ts`：读写引擎的接口都在这里；`engine.ts`：调引擎 MCP。
 - `web/`：页面脚本（TypeScript），规则、抽礼物、日期全部 import `game/`，`npm run build` 打包成 `sites/pilferparty.com/theme/script.js`（连同 `web/icons/` 的 48 个礼物图标），同时生成页面：`gen/home.json` → 首页 `pages/index.md`，`gen/*.md` → `pages/*.md`（规则、付费装饰和三个内页；这几页改 gen/ 下的源稿，不直接改 pages/）。页面源稿里的人数（几人开局、每桌几人、大桌几人）写占位 `%MIN_PLAYERS%`、`%SEAT_LIMIT%`、`%BIG_SEAT_LIMIT%`，生成时从 `game/limits.ts` 填；价格和防盗锁的说明写 `%LOCK_CREDITS%`、`%LOCK_DOES%` 这类占位，从 `web/pricing.ts` 填（改价只改那一处）。写死人数、价格的测试不过。别家白象站的站名写法（包括首字母大写的搜索词）由 `test/brand-names.test.ts` 拦下，搜索词只能写成句中小写 white elephant online。改了 web/ 或 game/ 必须重新 build，测试会核对打包结果是不是最新的。
-- `sites/pilferparty.com/`：站点主题、页面、设置（推送：在 gefeisites-sites 里 `node scripts/push.ts pilferparty.com`）；`play/pilfer.json` 是玩家服务的声明（play_game_put 的参数，推送脚本不管，改了要手动调一次）；`checks/states.json` 是渲染检查的页面清单。
+- `sites/pilferparty.com/`：站点主题、页面、设置（推送：在 gefeisites-sites 里 `node scripts/push.ts pilferparty.com`）；`play/pilfer.json` 是玩家服务的声明（play_game_put 的参数，推送脚本不管，改了要手动调一次）；`checks/states.json` 是渲染检查的页面清单。`/pricing` → `/extras` 的跳转记在引擎里（redirect_put，推送脚本不管）。收款开关是站点设置 `pay_paused`：关着时定价页写明暂时不能买积分，桌子页只留买过的和积分够付的装饰；打开后自动恢复，不用改页面。
 - `test/`：`npm test`（Node 24 直接跑 TypeScript）。合并前自动跑类型检查和测试。
 
 ## 结算规则（和 game/settle.ts 一致）

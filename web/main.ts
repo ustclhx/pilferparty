@@ -6,7 +6,7 @@ import { CATALOG, FINAL_DAY, MAX_STEALS, MIN_PLAYERS, addDays, dayEnd, isValidTi
 import { EXAMPLE } from './example.ts';
 import { iconSvg } from './icons.ts';
 import { ADJECTIVES, NOUNS, isTableName, randomPick, tableName } from './names.ts';
-import { confirmSpend, offerOpen, offersNow } from './buy.ts';
+import { confirmSpend, offerOpen, offersNow, setAccount } from './buy.ts';
 import { buildTable, daysBetween, paidKey, rosterChoice, seatIsGold, seatSecs, stealable, unwrapped, type BoardRow, type SeatView, type TableView } from './model.ts';
 import { ARROW_LEGEND, awardLines, chainCaption, chainLabel, refundLines, drawnChains, namer, personalLine, reportLines, type Line, type Names } from './report.ts';
 import { canShareFiles, drawFinal, drawGiftCard, drawReport, shareCanvas } from './share.ts';
@@ -48,6 +48,8 @@ interface GfMe {
   off?: boolean;
   member?: { id: string; name?: string };
   credits?: number;
+  /** 站长暂时关了哪样（pay = 收款） */
+  paused?: { ai?: boolean; pay?: boolean };
 }
 interface Gf {
   me(): Promise<GfMe>;
@@ -65,6 +67,8 @@ declare global {
 }
 
 const GAME = 'pilfer';
+/** 没问到账号状态时，桌子页的提示（定价页的那句是 gen/extras.md 的 retry_note） */
+const PAY_UNKNOWN = 'Couldn’t check your credits. Check your connection and try again.';
 const $ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T | null;
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const giftById = new Map<string, Gift>(CATALOG.map((g) => [g.id, g]));
@@ -302,6 +306,8 @@ interface Ctx {
   busy: boolean;
   /** 登录的人的积分余额（没登录 / 预览里是 null） */
   credits: number | null;
+  /** 收款暂时关着：不出买积分的入口，装饰只留买过的和积分够付的 */
+  payPaused?: boolean;
   /** 只读示例桌 /example：数据是构建时算好的，不读写玩家服务 */
   example?: 'today' | 'report' | 'final';
 }
@@ -360,14 +366,13 @@ async function initTable(root: HTMLElement) {
     report: null,
     busy: false,
     credits: null,
+    // 还没问到收款开关时按关着算：第一次打开就碰上服务器出错，不出装饰和买积分的入口（预览里没有账号，照常显示）
+    payPaused: !preview(),
   };
-  // 积分变了（买完回来、花了积分、登录）：引擎发 gf:me，更新余额
+  // 积分或收款开关变了（买完回来、花了积分、登录、站长开关收款）：引擎发 gf:me，跟着更新
   document.addEventListener('gf:me', (e) => {
-    const c = (e as CustomEvent<GfMe>).detail?.credits;
-    if (typeof c === 'number' && c !== ctx.credits) {
-      ctx.credits = c;
-      if (ctx.view && !ctx.busy && ctx.mode === 'idle') render(ctx);
-    }
+    const me = (e as CustomEvent<GfMe>).detail;
+    if (me && setAccount(ctx, me) && ctx.view && !ctx.busy && ctx.mode === 'idle') render(ctx);
   });
   await refresh(ctx);
   if (params.get('join') === '1' && !ctx.view?.me) $<HTMLInputElement>('[data-seat-name]', root)?.focus();
@@ -431,8 +436,8 @@ async function refresh(ctx: Ctx) {
   ctx.report = reportDay && reportDay !== state?.day && /^\d{8}$/.test(reportDay) ? await readState(`${ctx.id}-${reportDay}`) : state;
   if (ctx.me.member && window.GF) {
     try {
-      const m = await window.GF.me();
-      ctx.credits = typeof m.credits === 'number' ? m.credits : null;
+      // GF.me() 整页只问一次服务器；再次刷新要重新问，余额和收款开关才是现在的
+      setAccount(ctx, await (ctx.credits !== null && window.GF.refresh ? window.GF.refresh() : window.GF.me()));
     } catch {
       /* 余额拿不到就不显示 */
     }
@@ -624,7 +629,7 @@ function extrasHtml(ctx: Ctx): string {
       const btn = it.done ? `<span class="chip on">${x.doneLabel}</span>` : `<button class="btn plain sm" data-extra="${it.kind}" ${!it.on ? 'disabled' : ''}>Get it</button>`;
       return `<div class="ex"><div><b>${esc(x.title)}</b><small>${esc(x.blurb)}</small><small class="price">${esc(price)}</small></div>${btn}</div>`;
     })
-    .join('')}</div>${ctx.credits !== null ? `<p class="balance">Your credits: <b>${ctx.credits}</b> · <a href="/extras#packs-h">Buy credits</a></p>` : ''}<p class="note">Extras never help anyone win a steal. <a href="/extras">How extras work</a></p>`;
+    .join('')}</div>${ctx.credits !== null ? `<p class="balance">Your credits: <b>${ctx.credits}</b>${ctx.payPaused ? '' : ' · <a href="/extras#packs-h">Buy credits</a>'}</p>` : ''}<p class="note">Extras never help anyone win a steal. <a href="/extras">How extras work</a></p>`;
 }
 
 function bind(ctx: Ctx) {
@@ -805,20 +810,30 @@ async function buy(ctx: Ctx, kind: ExtraKind) {
     await refresh(ctx);
     return;
   }
+  const signedIn = !!window.GF && !!ctx.me.member;
+  if (signedIn) {
+    // 等服务器回话时挡住连点（否则慢网会弹出两个确认框）
+    if (ctx.busy) return;
+    ctx.busy = true;
+    const m = await (window.GF!.refresh ? window.GF!.refresh() : window.GF!.me()).catch(() => null);
+    ctx.busy = false;
+    // 没问到（断网、服务器忙）：引擎不报错，只回没有 paused 的状态。不拿旧余额开框，请他再试
+    if (!m?.paused) {
+      dialog(`<div class="dlg-in"><h2 class="d">${esc(x.title)}</h2><p>${esc(PAY_UNKNOWN)}</p><button class="btn plain" type="button" data-close>Close</button></div>`);
+      return;
+    }
+    setAccount(ctx, m);
+    // 刚问到的余额、收款开关可能和按钮画出来时不一样：买不了了就不开框，重画一次
+    if (!offerOpen(ctx, kind, key)) {
+      render(ctx);
+      return;
+    }
+  }
   const target = kind === 'big' ? `${ctx.name}` : giftName(me.gift.type);
   const text = x
     .confirm(target)
     .map((t, i) => `<p class="${kind === 'lock' && i === 3 ? 'warn' : ''}">${esc(t)}</p>`)
     .join('');
-  const signedIn = !!window.GF && !!ctx.me.member;
-  if (signedIn) {
-    try {
-      const m = await window.GF!.me();
-      if (typeof m.credits === 'number') ctx.credits = m.credits;
-    } catch {
-      /* 用上次的余额 */
-    }
-  }
   const have = ctx.credits ?? 0;
   const enough = signedIn && have >= x.credits;
   let action: string;
@@ -971,6 +986,14 @@ function boot() {
   // 定价页没有 data-page，要放在下面提前退出之前
   document.addEventListener('click', (e) => {
     if ((e.target as HTMLElement | null)?.closest?.('[data-gf-buy]')) hidePaidNote();
+  });
+  // 定价页：没问到账号状态时（没有 paused），引擎会当成收款开着、放出购买按钮；等它画完再藏回去，换成重试的说明
+  document.addEventListener('gf:me', (e) => {
+    const unknown = !(e as CustomEvent<GfMe>).detail?.paused;
+    queueMicrotask(() => {
+      document.querySelectorAll<HTMLElement>('[data-pay-unknown]').forEach((el) => (el.hidden = !unknown));
+      if (unknown) document.querySelectorAll<HTMLElement>('[data-gf-if-open="pay"]').forEach((el) => (el.hidden = true));
+    });
   });
   const root = document.querySelector<HTMLElement>('[data-page]');
   const page = root?.getAttribute('data-page');

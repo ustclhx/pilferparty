@@ -1,5 +1,6 @@
 // 买装饰时「这一刻能不能买」：按钮、打开确认框、点确认扣积分三处共用（不碰页面，测试直接跑）。
 import { FINAL_DAY, localDay } from '../game/index.ts';
+import { EXTRAS } from './extras.ts';
 import { extraOffers, type ExtraItemKind, type ExtraOffer, type TableView } from './model.ts';
 
 export interface BuyCtx {
@@ -8,13 +9,18 @@ export interface BuyCtx {
   view: Pick<TableView, 'phase' | 'today' | 'me' | 'seats' | 'state'> | null;
   myMove: unknown;
   unlocked: Record<string, unknown>;
+  /** 收款暂时关着（引擎 GF.me().paused.pay）：买不了积分 */
+  payPaused?: boolean;
+  credits?: number | null;
 }
 
 /** 这一刻能买的装饰；页面上的局面已经不是今天（过了桌子当地零点还没重读）时一样都不卖 */
 export function offersNow(ctx: BuyCtx, now = Date.now()): ExtraOffer[] {
   const v = ctx.view;
   if (!v || localDay(ctx.tz, now) !== v.today) return [];
-  return extraOffers(ctx.id, v, !!ctx.myMove, ctx.unlocked, FINAL_DAY);
+  const all = extraOffers(ctx.id, v, !!ctx.myMove, ctx.unlocked, FINAL_DAY);
+  // 收款关着时，只留已经买过的和手里积分够付的：不让人点进去才发现没处买积分
+  return ctx.payPaused ? all.filter((o) => o.done || (ctx.credits ?? 0) >= EXTRAS[o.kind].credits) : all;
 }
 
 /** 这件装饰现在还能按这个键买 */
@@ -29,4 +35,14 @@ export function offerOpen(ctx: BuyCtx, kind: ExtraItemKind, key: string, now = D
 export async function confirmSpend<R>(ctx: BuyCtx, kind: ExtraItemKind, key: string, spend: () => Promise<R>, now = Date.now()): Promise<{ ok: true; result: R } | { ok: false; why: 'stale' }> {
   if (!offerOpen(ctx, kind, key, now)) return { ok: false, why: 'stale' };
   return { ok: true, result: await spend() };
+}
+
+/** 把引擎给的账号状态（余额、收款开关）记进来；有一样变了返回 true（页面要重画装饰区） */
+export function setAccount(ctx: Pick<BuyCtx, 'credits' | 'payPaused'>, me: { credits?: number; paused?: { pay?: boolean } }): boolean {
+  const credits = typeof me.credits === 'number' ? me.credits : ctx.credits;
+  const payPaused = me.paused ? !!me.paused.pay : ctx.payPaused;
+  const changed = credits !== ctx.credits || !!payPaused !== !!ctx.payPaused;
+  ctx.credits = credits;
+  ctx.payPaused = payPaused;
+  return changed;
 }

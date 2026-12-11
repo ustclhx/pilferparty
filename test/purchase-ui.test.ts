@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { extraOffers, paidKey, seatIsGold } from '../web/model.ts';
-import { confirmSpend, offerOpen, offersNow } from '../web/buy.ts';
+import { confirmSpend, offerOpen, offersNow, setAccount } from '../web/buy.ts';
 import { dayEnd } from '../game/index.ts';
 
 const root = join(import.meta.dirname, '..');
@@ -173,4 +173,84 @@ test('页面确认框扣积分走 confirmSpend（不直接调 GF.credits.spend�
   const body = ok.slice(0, ok.indexOf('\n  });'));
   assert.match(body, /confirmSpend\(ctx, kind, key, \(\) => window\.GF!\.credits\.spend\(/, '扣积分要包在 confirmSpend 里，过期就不扣');
   assert.equal((main.match(/credits\.spend\(/g) ?? []).length, 1, '页面里只有确认框这一处扣积分');
+});
+
+describe('收款关着（引擎 paused.pay）：不留买不了的入口，打开后自动恢复', () => {
+  const TZ = 'America/Chicago';
+  const gift = { id: 'tbl.aaaaaaaa.join', type: 'lump-of-coal', steals: 0, locked: false, gold: false };
+  const me = { entry: 'aaaaaaaa', name: 'A', secs: 1, me: true, gift, today: null, moved: false };
+  const now = dayEnd(TZ, '20261212') - 12 * 3_600_000;
+  const ctx = (x: object) => ({ id: 'tbl', tz: TZ, view: { phase: 'open' as const, today: '20261212', me, seats: [me], state: null }, myMove: null, unlocked: {} as Record<string, unknown>, ...x });
+  const kinds = (x: object) => offersNow(ctx(x), now).map((o) => o.kind);
+
+  test('没积分：装饰一样都不出；收款开着：三样照常', () => {
+    assert.deepEqual(kinds({ payPaused: true, credits: 0 }), []);
+    assert.deepEqual(kinds({ payPaused: true, credits: null }), []);
+    assert.deepEqual(kinds({ payPaused: false, credits: 0 }), ['lock', 'gold', 'big']);
+  });
+  test('手里有积分：只出付得起的；已经买过的照样显示', () => {
+    assert.deepEqual(kinds({ payPaused: true, credits: 10 }), ['lock', 'gold']);
+    assert.deepEqual(kinds({ payPaused: true, credits: 0, unlocked: { [paidKey.gold('tbl', gift.id)]: { amount: 5, at: 1 } } }), ['gold']);
+  });
+  test('桌子页两处都读收款开关；定价页的说明和登录提示都跟着开关走', () => {
+    assert.match(main, /ctx\.payPaused \? '' : ' · <a href="\/extras#packs-h">Buy credits/);
+    const html = readFileSync(join(root, 'sites', 'pilferparty.com', 'theme', 'pricing.html'), 'utf8');
+    assert.match(html, /data-gf-if-paused="pay" hidden>\{\{ content\.paused_note \}\}/);
+    assert.match(html, /data-gf-if-open="pay" hidden><p class="note" data-gf-if-guest/);
+    assert.match(html, /data-gf-if-open="pay" hidden><button[^>]*data-gf-buy/, '购买按钮默认藏着，问到收款开着才出来');
+    assert.match(html, /<b>\{\{ p\.credits \}\} credits<\/b><span class="pack-price" data-gf-price="\{\{ p\.key \}\}">\{\{ p\.price \}\}<\/span><div data-gf-if-open/, '积分数和价格不跟着藏：收款关着也要看得到卖什么、多少钱');
+  });
+  test('只有收款开关变、余额没变：也算变了（要重画）；没带开关的状态不改动原来的', () => {
+    const c: { credits: number | null; payPaused?: boolean } = { credits: 0, payPaused: false };
+    assert.equal(setAccount(c, { credits: 0, paused: { pay: true } }), true);
+    assert.equal(c.payPaused, true);
+    assert.equal(setAccount(c, { credits: 0, paused: { pay: true } }), false);
+    assert.equal(setAccount(c, { credits: 0 }), false);
+    assert.equal(c.payPaused, true);
+    assert.equal(setAccount(c, { credits: 0, paused: { pay: false } }), true);
+  });
+  test('定价页没问到账号状态（503）：购买按钮藏着、出重试说明；问到了就跟着引擎走（跑打包好的页面脚本）', async () => {
+    const script = readFileSync(join(root, 'sites', 'pilferparty.com', 'theme', 'script.js'), 'utf8');
+    const open = { hidden: true };
+    const unknown = { hidden: true };
+    const on: ((e: unknown) => void)[] = [];
+    const document = {
+      readyState: 'complete',
+      addEventListener: (type: string, f: (e: unknown) => void) => void (type === 'gf:me' && on.push(f)),
+      querySelector: () => null,
+      querySelectorAll: (sel: string) => (sel === '[data-gf-if-open="pay"]' ? [open] : sel === '[data-pay-unknown]' ? [unknown] : []),
+    };
+    runInNewContext(script, { document, window: {}, navigator: {}, location: { pathname: '/extras', search: '' }, console, TextEncoder, URL, URLSearchParams, queueMicrotask });
+    assert.ok(on.length, '页面脚本要监听 gf:me');
+    const paint = async (detail: object, engineShows: boolean) => {
+      for (const f of on) f({ detail });
+      open.hidden = !engineShows; // 引擎先发 gf:me，再按状态显隐
+      await Promise.resolve();
+    };
+    await paint({ logged_in: false }, true);
+    assert.deepEqual([open.hidden, unknown.hidden], [true, false]);
+    await paint({ logged_in: false, paused: { pay: false } }, true);
+    assert.deepEqual([open.hidden, unknown.hidden], [false, true]);
+    await paint({ logged_in: false, paused: { pay: true } }, false);
+    assert.deepEqual([open.hidden, unknown.hidden], [true, true]);
+  });
+  test('第一次打开就没问到账号状态：座位认得出（排行榜另有本人标记），装饰区也一样都不出', () => {
+    const table = main.slice(main.indexOf('async function initTable('), main.indexOf('await refresh(ctx);'));
+    assert.match(table, /payPaused: !preview\(\)/, '桌子页开头要按收款关着算，问到了再改');
+    const c = { payPaused: true as boolean | undefined, credits: null as number | null };
+    assert.equal(setAccount(c, {}), false, '引擎问不到时回的状态没有 credits 和 paused：不改动');
+    assert.deepEqual(kinds(c), []);
+    setAccount(c, { credits: 0, paused: { pay: false } });
+    assert.deepEqual(kinds(c), ['lock', 'gold', 'big']);
+  });
+  test('开确认框前重新问服务器，再验一次还能不能买，然后才开框', () => {
+    const body = main.slice(main.indexOf('async function buy('));
+    const ask = body.indexOf('window.GF!.refresh()');
+    const again = body.indexOf('!offerOpen(ctx, kind, key)', ask);
+    assert.ok(ask > 0 && again > ask && body.indexOf('const d = dialog(') > again);
+    const unknown = body.indexOf('if (!m?.paused) {');
+    assert.ok(unknown > ask && unknown < again && /return;/.test(body.slice(unknown, again)), '没问到账号状态：提示重试，不开购买框');
+    const guard = body.indexOf('if (ctx.busy) return;');
+    assert.ok(guard > 0 && guard < ask, '等服务器回话时要挡住连点，不然慢网会弹出两个确认框');
+  });
 });

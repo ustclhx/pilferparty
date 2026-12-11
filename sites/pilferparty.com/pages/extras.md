@@ -15,6 +15,8 @@
     ],
     "buy_label": "Buy",
     "balance_label": "Your credits:",
+    "paused_note": "You can’t buy credits right now. Pilfer Party is free to play, and you don’t need credits to join a table.",
+    "retry_note": "Couldn’t check whether credits are on sale. Reload the page to try again.",
     "guest_note": "Sign in with Google to buy credits. They stay with your account.",
     "packs_note": "Credits expire 365 days after purchase.",
     "fair_h2": "Fair play",
@@ -24,7 +26,7 @@
   }
 }
 ---
-Pilfer Party is free to play. Extras are optional. Buy credits below, then use them at your table.
+Pilfer Party is free to play. Extras are optional. They cost credits, and you use them at your table.
 
 ## Anti-theft lock
 
