@@ -5,7 +5,6 @@
   "kind": "page",
   "status": "ready",
   "template": "topic.html",
-  "noindex": true,
   "content": {
     "h1": "Yankee Swap",
     "faq": [

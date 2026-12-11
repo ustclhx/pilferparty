@@ -5,7 +5,6 @@
   "kind": "page",
   "status": "ready",
   "template": "pricing.html",
-  "noindex": true,
   "content": {
     "h1": "Extras",
     "packs_h2": "Credit packs",

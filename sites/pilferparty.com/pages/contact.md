@@ -5,7 +5,6 @@
   "kind": "page",
   "status": "ready",
   "template": "page.html",
-  "noindex": true,
   "content": {
     "h1": "Contact"
   }

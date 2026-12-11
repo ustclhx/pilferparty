@@ -5,7 +5,6 @@
   "kind": "legal",
   "status": "ready",
   "template": "legal.html",
-  "noindex": true,
   "content": {
     "h1": "Refund Policy",
     "updated": "December 5, 2026"
