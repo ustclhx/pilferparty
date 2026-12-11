@@ -174,3 +174,29 @@ test('页面确认框扣积分走 confirmSpend（不直接调 GF.credits.spend�
   assert.match(body, /confirmSpend\(ctx, kind, key, \(\) => window\.GF!\.credits\.spend\(/, '扣积分要包在 confirmSpend 里，过期就不扣');
   assert.equal((main.match(/credits\.spend\(/g) ?? []).length, 1, '页面里只有确认框这一处扣积分');
 });
+
+describe('收款关着（引擎 paused.pay）：不留买不了的入口，打开后自动恢复', () => {
+  const TZ = 'America/Chicago';
+  const gift = { id: 'tbl.aaaaaaaa.join', type: 'lump-of-coal', steals: 0, locked: false, gold: false };
+  const me = { entry: 'aaaaaaaa', name: 'A', secs: 1, me: true, gift, today: null, moved: false };
+  const now = dayEnd(TZ, '20261212') - 12 * 3_600_000;
+  const ctx = (x: object) => ({ id: 'tbl', tz: TZ, view: { phase: 'open' as const, today: '20261212', me, seats: [me], state: null }, myMove: null, unlocked: {} as Record<string, unknown>, ...x });
+  const kinds = (x: object) => offersNow(ctx(x), now).map((o) => o.kind);
+
+  test('没积分：装饰一样都不出；收款开着：三样照常', () => {
+    assert.deepEqual(kinds({ payPaused: true, credits: 0 }), []);
+    assert.deepEqual(kinds({ payPaused: true, credits: null }), []);
+    assert.deepEqual(kinds({ payPaused: false, credits: 0 }), ['lock', 'gold', 'big']);
+  });
+  test('手里有积分：只出付得起的；已经买过的照样显示', () => {
+    assert.deepEqual(kinds({ payPaused: true, credits: 10 }), ['lock', 'gold']);
+    assert.deepEqual(kinds({ payPaused: true, credits: 0, unlocked: { [paidKey.gold('tbl', gift.id)]: { amount: 5, at: 1 } } }), ['gold']);
+  });
+  test('桌子页两处都读收款开关；定价页的说明和登录提示都跟着开关走', () => {
+    assert.match(main, /ctx\.payPaused = !!m\.paused\?\.pay/);
+    assert.match(main, /ctx\.payPaused \? '' : ' · <a href="\/extras#packs-h">Buy credits/);
+    const html = readFileSync(join(root, 'sites', 'pilferparty.com', 'theme', 'pricing.html'), 'utf8');
+    assert.match(html, /data-gf-if-paused="pay" hidden>\{\{ content\.paused_note \}\}/);
+    assert.match(html, /data-gf-if-open="pay" hidden><p class="note" data-gf-if-guest/);
+  });
+});

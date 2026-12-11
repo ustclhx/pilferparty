@@ -1,5 +1,6 @@
 // 买装饰时「这一刻能不能买」：按钮、打开确认框、点确认扣积分三处共用（不碰页面，测试直接跑）。
 import { FINAL_DAY, localDay } from '../game/index.ts';
+import { EXTRAS } from './extras.ts';
 import { extraOffers, type ExtraItemKind, type ExtraOffer, type TableView } from './model.ts';
 
 export interface BuyCtx {
@@ -8,13 +9,18 @@ export interface BuyCtx {
   view: Pick<TableView, 'phase' | 'today' | 'me' | 'seats' | 'state'> | null;
   myMove: unknown;
   unlocked: Record<string, unknown>;
+  /** 收款暂时关着（引擎 GF.me().paused.pay）：买不了积分 */
+  payPaused?: boolean;
+  credits?: number | null;
 }
 
 /** 这一刻能买的装饰；页面上的局面已经不是今天（过了桌子当地零点还没重读）时一样都不卖 */
 export function offersNow(ctx: BuyCtx, now = Date.now()): ExtraOffer[] {
   const v = ctx.view;
   if (!v || localDay(ctx.tz, now) !== v.today) return [];
-  return extraOffers(ctx.id, v, !!ctx.myMove, ctx.unlocked, FINAL_DAY);
+  const all = extraOffers(ctx.id, v, !!ctx.myMove, ctx.unlocked, FINAL_DAY);
+  // 收款关着时，只留已经买过的和手里积分够付的：不让人点进去才发现没处买积分
+  return ctx.payPaused ? all.filter((o) => o.done || (ctx.credits ?? 0) >= EXTRAS[o.kind].credits) : all;
 }
 
 /** 这件装饰现在还能按这个键买 */

@@ -48,6 +48,8 @@ interface GfMe {
   off?: boolean;
   member?: { id: string; name?: string };
   credits?: number;
+  /** 站长暂时关了哪样（pay = 收款） */
+  paused?: { ai?: boolean; pay?: boolean };
 }
 interface Gf {
   me(): Promise<GfMe>;
@@ -302,6 +304,8 @@ interface Ctx {
   busy: boolean;
   /** 登录的人的积分余额（没登录 / 预览里是 null） */
   credits: number | null;
+  /** 收款暂时关着：不出买积分的入口，装饰只留买过的和积分够付的 */
+  payPaused?: boolean;
   /** 只读示例桌 /example：数据是构建时算好的，不读写玩家服务 */
   example?: 'today' | 'report' | 'final';
 }
@@ -363,7 +367,9 @@ async function initTable(root: HTMLElement) {
   };
   // 积分变了（买完回来、花了积分、登录）：引擎发 gf:me，更新余额
   document.addEventListener('gf:me', (e) => {
-    const c = (e as CustomEvent<GfMe>).detail?.credits;
+    const me = (e as CustomEvent<GfMe>).detail;
+    const c = me?.credits;
+    if (me?.paused) ctx.payPaused = !!me.paused.pay;
     if (typeof c === 'number' && c !== ctx.credits) {
       ctx.credits = c;
       if (ctx.view && !ctx.busy && ctx.mode === 'idle') render(ctx);
@@ -433,6 +439,7 @@ async function refresh(ctx: Ctx) {
     try {
       const m = await window.GF.me();
       ctx.credits = typeof m.credits === 'number' ? m.credits : null;
+      ctx.payPaused = !!m.paused?.pay;
     } catch {
       /* 余额拿不到就不显示 */
     }
@@ -624,7 +631,7 @@ function extrasHtml(ctx: Ctx): string {
       const btn = it.done ? `<span class="chip on">${x.doneLabel}</span>` : `<button class="btn plain sm" data-extra="${it.kind}" ${!it.on ? 'disabled' : ''}>Get it</button>`;
       return `<div class="ex"><div><b>${esc(x.title)}</b><small>${esc(x.blurb)}</small><small class="price">${esc(price)}</small></div>${btn}</div>`;
     })
-    .join('')}</div>${ctx.credits !== null ? `<p class="balance">Your credits: <b>${ctx.credits}</b> · <a href="/extras#packs-h">Buy credits</a></p>` : ''}<p class="note">Extras never help anyone win a steal. <a href="/extras">How extras work</a></p>`;
+    .join('')}</div>${ctx.credits !== null ? `<p class="balance">Your credits: <b>${ctx.credits}</b>${ctx.payPaused ? '' : ' · <a href="/extras#packs-h">Buy credits</a>'}</p>` : ''}<p class="note">Extras never help anyone win a steal. <a href="/extras">How extras work</a></p>`;
 }
 
 function bind(ctx: Ctx) {
