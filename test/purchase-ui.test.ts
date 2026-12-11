@@ -193,7 +193,7 @@ describe('收款关着（引擎 paused.pay）：不留买不了的入口，打�
     assert.deepEqual(kinds({ payPaused: true, credits: 0, unlocked: { [paidKey.gold('tbl', gift.id)]: { amount: 5, at: 1 } } }), ['gold']);
   });
   test('桌子页两处都读收款开关；定价页的说明和登录提示都跟着开关走', () => {
-    assert.match(main, /ctx\.payPaused \? '' : ' · <a href="\/extras#packs-h">Buy credits/);
+    assert.match(main, /ctx\.payPaused !== false \? '' : ' · <a href="\/extras#packs-h">Buy credits/);
     const html = readFileSync(join(root, 'sites', 'pilferparty.com', 'theme', 'pricing.html'), 'utf8');
     assert.match(html, /data-gf-if-paused="pay" hidden>\{\{ content\.paused_note \}\}/);
     assert.match(html, /data-gf-if-open="pay" hidden><p class="note" data-gf-if-guest/);
@@ -201,7 +201,7 @@ describe('收款关着（引擎 paused.pay）：不留买不了的入口，打�
     assert.match(html, /<b>\{\{ p\.credits \}\} credits<\/b><span class="pack-price" data-gf-price="\{\{ p\.key \}\}">\{\{ p\.price \}\}<\/span><div data-gf-if-open/, '积分数和价格不跟着藏：收款关着也要看得到卖什么、多少钱');
   });
   test('只有收款开关变、余额没变：也算变了（要重画）；没带开关的状态不改动原来的', () => {
-    const c: { credits: number | null; payPaused?: boolean } = { credits: 0, payPaused: false };
+    const c: { credits: number | null; payPaused?: boolean | null } = { credits: 0, payPaused: false };
     assert.equal(setAccount(c, { credits: 0, paused: { pay: true } }), true);
     assert.equal(c.payPaused, true);
     assert.equal(setAccount(c, { credits: 0, paused: { pay: true } }), false);
@@ -236,10 +236,14 @@ describe('收款关着（引擎 paused.pay）：不留买不了的入口，打�
   });
   test('第一次打开就没问到账号状态：座位认得出（排行榜另有本人标记），装饰区也一样都不出', () => {
     const table = main.slice(main.indexOf('async function initTable('), main.indexOf('await refresh(ctx);'));
-    assert.match(table, /payPaused: !preview\(\)/, '桌子页开头要按收款关着算，问到了再改');
-    const c = { payPaused: true as boolean | undefined, credits: null as number | null };
+    assert.match(table, /payPaused: preview\(\) \? false : null/, '桌子页开头是「还没问到」，问到了再改');
+    const c = { payPaused: null as boolean | null, credits: null as number | null };
     assert.equal(setAccount(c, {}), false, '引擎问不到时回的状态没有 credits 和 paused：不改动');
     assert.deepEqual(kinds(c), []);
+    const gold = { ...me, gift: { ...gift, gold: true } };
+    const goldView = { phase: 'open' as const, today: '20261212', me: gold, seats: [gold], state: null };
+    assert.deepEqual(kinds({ ...c, view: goldView }), [], '礼物已经是金色的人也不出「Gold wrap · Active」');
+    assert.deepEqual(kinds({ payPaused: true, credits: 0, view: goldView }), ['gold'], '问到了：买过的照样显示');
     setAccount(c, { credits: 0, paused: { pay: false } });
     assert.deepEqual(kinds(c), ['lock', 'gold', 'big']);
   });

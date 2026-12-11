@@ -9,8 +9,8 @@ export interface BuyCtx {
   view: Pick<TableView, 'phase' | 'today' | 'me' | 'seats' | 'state'> | null;
   myMove: unknown;
   unlocked: Record<string, unknown>;
-  /** 收款暂时关着（引擎 GF.me().paused.pay）：买不了积分 */
-  payPaused?: boolean;
+  /** 收款暂时关着（引擎 GF.me().paused.pay）：买不了积分；null = 还没问到 */
+  payPaused?: boolean | null;
   credits?: number | null;
 }
 
@@ -18,6 +18,8 @@ export interface BuyCtx {
 export function offersNow(ctx: BuyCtx, now = Date.now()): ExtraOffer[] {
   const v = ctx.view;
   if (!v || localDay(ctx.tz, now) !== v.today) return [];
+  // 还没问到账号状态：什么都不出（买过的也等问到了再显示）
+  if (ctx.payPaused === null) return [];
   const all = extraOffers(ctx.id, v, !!ctx.myMove, ctx.unlocked, FINAL_DAY);
   // 收款关着时，只留已经买过的和手里积分够付的：不让人点进去才发现没处买积分
   return ctx.payPaused ? all.filter((o) => o.done || (ctx.credits ?? 0) >= EXTRAS[o.kind].credits) : all;
@@ -41,7 +43,7 @@ export async function confirmSpend<R>(ctx: BuyCtx, kind: ExtraItemKind, key: str
 export function setAccount(ctx: Pick<BuyCtx, 'credits' | 'payPaused'>, me: { credits?: number; paused?: { pay?: boolean } }): boolean {
   const credits = typeof me.credits === 'number' ? me.credits : ctx.credits;
   const payPaused = me.paused ? !!me.paused.pay : ctx.payPaused;
-  const changed = credits !== ctx.credits || !!payPaused !== !!ctx.payPaused;
+  const changed = credits !== ctx.credits || payPaused !== ctx.payPaused;
   ctx.credits = credits;
   ctx.payPaused = payPaused;
   return changed;

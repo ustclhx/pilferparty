@@ -306,8 +306,8 @@ interface Ctx {
   busy: boolean;
   /** 登录的人的积分余额（没登录 / 预览里是 null） */
   credits: number | null;
-  /** 收款暂时关着：不出买积分的入口，装饰只留买过的和积分够付的 */
-  payPaused?: boolean;
+  /** 收款暂时关着：不出买积分的入口，装饰只留买过的和积分够付的；null = 还没问到，装饰区不出 */
+  payPaused?: boolean | null;
   /** 只读示例桌 /example：数据是构建时算好的，不读写玩家服务 */
   example?: 'today' | 'report' | 'final';
 }
@@ -366,8 +366,8 @@ async function initTable(root: HTMLElement) {
     report: null,
     busy: false,
     credits: null,
-    // 还没问到收款开关时按关着算：第一次打开就碰上服务器出错，不出装饰和买积分的入口（预览里没有账号，照常显示）
-    payPaused: !preview(),
+    // null = 还没问到：第一次打开就碰上服务器出错，整个装饰区不出（预览里没有账号，照常显示）
+    payPaused: preview() ? false : null,
   };
   // 积分或收款开关变了（买完回来、花了积分、登录、站长开关收款）：引擎发 gf:me，跟着更新
   document.addEventListener('gf:me', (e) => {
@@ -629,7 +629,7 @@ function extrasHtml(ctx: Ctx): string {
       const btn = it.done ? `<span class="chip on">${x.doneLabel}</span>` : `<button class="btn plain sm" data-extra="${it.kind}" ${!it.on ? 'disabled' : ''}>Get it</button>`;
       return `<div class="ex"><div><b>${esc(x.title)}</b><small>${esc(x.blurb)}</small><small class="price">${esc(price)}</small></div>${btn}</div>`;
     })
-    .join('')}</div>${ctx.credits !== null ? `<p class="balance">Your credits: <b>${ctx.credits}</b>${ctx.payPaused ? '' : ' · <a href="/extras#packs-h">Buy credits</a>'}</p>` : ''}<p class="note">Extras never help anyone win a steal. <a href="/extras">How extras work</a></p>`;
+    .join('')}</div>${ctx.credits !== null ? `<p class="balance">Your credits: <b>${ctx.credits}</b>${ctx.payPaused !== false ? '' : ' · <a href="/extras#packs-h">Buy credits</a>'}</p>` : ''}<p class="note">Extras never help anyone win a steal. <a href="/extras">How extras work</a></p>`;
 }
 
 function bind(ctx: Ctx) {
