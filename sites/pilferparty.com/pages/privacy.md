@@ -5,7 +5,6 @@
   "kind": "legal",
   "status": "ready",
   "template": "legal.html",
-  "noindex": true,
   "content": {
     "h1": "Privacy Policy",
     "updated": "December 4, 2026"
