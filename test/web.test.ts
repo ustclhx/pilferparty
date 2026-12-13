@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { CATALOG, addDays, dailyGift, dayEnd, giftInstanceId, joinGift, settle, type ActionRecord, type SeatEntry, type TableState } from '../game/index.ts';
 import { SEAT_EPOCH, buildTable, paidKey, parseRoster, rosterChoice, stealable, unwrapped, type BoardRow } from '../web/model.ts';
 import { ADJECTIVES, NOUNS, isTableName, tableName } from '../web/names.ts';
@@ -29,6 +30,37 @@ test('theme/script.js 和首页 index.md 是用现在的 web/、game/ 打包出�
   assert.equal(readFileSync(OUT, 'utf8'), await bundle(), 'theme/script.js 不是最新的：运行 npm run build');
   assert.equal(readFileSync(HOME, 'utf8'), homePage(), 'pages/index.md 不是最新的：运行 npm run build');
   for (const f of GEN_PAGES) assert.equal(readFileSync(genPageOut(f), 'utf8'), genPage(f), `pages/${f} 不是用 gen/${f} 生成的最新版：改 gen/${f}，再运行 npm run build（不要直接改 pages/${f}）`);
+});
+
+test('桌子和示例首屏先占好座位，显示示例或找不到桌子时都撤掉骨架', () => {
+  const script = readFileSync(OUT, 'utf8');
+  for (const page of ['table', 'example']) {
+    const html = readFileSync(join(root, 'sites/pilferparty.com/theme', page + '.html'), 'utf8');
+    assert.match(html, /class="tbl-main is-loading"/, page + ' 首屏主区要保留加载高度');
+    assert.match(html, /data-sub>[^<\s]/, page + ' 首屏副标题不能留空');
+    const initial = /data-seats>([\s\S]*?)<\/div>/.exec(html)?.[1] ?? '';
+    assert.match(initial, /class="tag" aria-hidden="true"/, page + ' 首屏座位网格要有骨架吊牌');
+
+    const classes = new Set(['is-loading']);
+    const seats = { innerHTML: initial };
+    const panel = { innerHTML: '' };
+    const sub = { textContent: '' };
+    const elements: Record<string, unknown> = {
+      '.tbl-main': { classList: { remove: (name: string) => classes.delete(name) } },
+      '[data-panel]': panel, '[data-seats]': seats, '[data-sub]': sub, '[data-h1]': {}, '[data-report]': {}, '[data-extras]': {},
+    };
+    const table = { getAttribute: () => page, classList: { toggle() {} }, querySelector: (s: string) => elements[s], querySelectorAll: () => [] };
+    const document = { addEventListener() {}, querySelector: (s: string) => s === '[data-page]' ? table : null, querySelectorAll: () => [] };
+    runInNewContext(script, { document, location: { href: 'https://pilferparty.com/' + (page === 'table' ? 't' : 'example') }, URL, window: {}, navigator: {}, TextEncoder });
+    assert.ok(!classes.has('is-loading'), page + ' 写入内容后要去掉加载高度');
+    if (page === 'table') {
+      assert.match(panel.innerHTML, /Table not found/);
+      assert.equal(seats.innerHTML, '');
+    } else {
+      assert.match(seats.innerHTML, /class="who"/);
+      assert.equal(/data-sub>([^<]+)/.exec(html)?.[1], sub.textContent, '示例桌占位副标题要和今天视图一致');
+    }
+  }
 });
 
 /** 一句话里写死了人数（几人开局、每桌几人、大桌几人）：有数字，又说到人 / 座位，或「at least N」「up to N」「N to M」 */

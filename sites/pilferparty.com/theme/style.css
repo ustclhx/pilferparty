@@ -99,6 +99,7 @@ h1{margin:0;line-height:1.02}
 @media (min-width:900px){.tbl{padding-left:40px;padding-right:40px}}
 .tbl h1{font-size:34px}
 @media (min-width:900px){.tbl h1{font-size:52px}}
+.tbl [data-sub]{min-height:1.5em}
 .tbl-main{display:grid;gap:24px;padding:20px 0 8px;align-items:start}
 @media (min-width:900px){.tbl-main{grid-template-columns:360px minmax(0,1fr)}}
 .panel{background:var(--panel);border:2px solid var(--line);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center}
@@ -117,6 +118,28 @@ h1{margin:0;line-height:1.02}
 .fld input,.fld select{min-height:48px;border:2px solid var(--line);border-radius:12px;padding:0 12px;font:500 17px Figtree,system-ui,sans-serif;background:var(--bg);color:var(--ink);width:100%}
 .seats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 @media (min-width:900px){.seats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* 六人示例桌加一张空座牌。手机上面板单独占一行，访客看到的入座面板更短。 */
+.tbl-main.is-loading{min-height:680px}
+/* 无效桌号只显示短提示，等桌子状态确定后再显示页脚。 */
+@media (scripting:enabled){.tbl-main.is-loading~.tbl-foot,main:has([data-page="table"] .is-loading)+.ft{display:none}}
+.is-loading .panel{min-height:194px}
+[data-page="example"] .is-loading .panel{min-height:467px}
+.panel-skeleton{flex:1;width:100%;display:grid;justify-items:center;align-items:center;gap:14px}
+.panel-skeleton::before,.panel-skeleton::after,.is-loading .tag::before,.is-loading .tag::after{content:"";background:var(--soft);border-radius:12px}
+.panel-skeleton::before{width:65%;height:55%}
+.panel-skeleton::after{width:100%;height:44px}
+.is-loading .tag{justify-content:center;gap:20px;border-color:var(--soft)}
+.is-loading .tag:not(.open-seat){min-height:239px}
+.is-loading .tag:not(.open-seat)::before{width:64px;height:64px}
+.is-loading .tag::after{width:70%;height:16px}
+/* 手机入座前后面板高度不同。加载时让标题和占位吊牌独立排版，避免整段座位跟着面板移动。 */
+@media (max-width:899px){
+  .tbl-main.is-loading{gap:12px}
+  .is-loading .panel{margin-bottom:12px}
+  .is-loading [aria-labelledby="table-h"]{display:contents}
+  .is-loading .sec{margin:0}
+}
+@media (min-width:900px){.is-loading .tag:not(.open-seat){min-height:233px}}
 .awards{display:grid;gap:10px;width:100%;text-align:left}
 .aw{display:flex;gap:12px;align-items:center;border:2px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--bg)}
 .aw small{display:block;color:var(--red);font-weight:700;font-size:13px}
