@@ -325,10 +325,8 @@ function prettyDay(d: string): string {
 async function initTable(root: HTMLElement) {
   const params = new URL(location.href).searchParams;
   const id = (params.get('r') || '').toLowerCase();
-  const panel = $('[data-panel]', root)!;
   if (!/^[a-z0-9]{4,24}$/.test(id)) {
-    panel.innerHTML = notFound();
-    return;
+    return notFound(root);
   }
   // 刚建好的桌子马上打开，别的机房可能还读不到：没找到时隔一会儿再试几次
   let rec: Awaited<ReturnType<Gfs['rec']['get']>> | null = null;
@@ -340,13 +338,11 @@ async function initTable(root: HTMLElement) {
     }
   }
   if (!rec) {
-    panel.innerHTML = notFound();
-    return;
+    return notFound(root);
   }
   const data = rec.data ?? {};
   if (data.kind !== 'table') {
-    panel.innerHTML = notFound();
-    return;
+    return notFound(root);
   }
   const tz = typeof data.tz === 'string' && isValidTimeZone(data.tz) ? data.tz : 'UTC';
   const created = typeof data.created === 'number' && data.created > 0 ? Math.min(data.created, rec.created_at || data.created) : rec.created_at;
@@ -384,8 +380,20 @@ async function initTable(root: HTMLElement) {
   }, 90_000);
 }
 
-function notFound(): string {
-  return `<h2 class="d">Table not found</h2><p class="note">Check the link, or start a new table.</p><a class="btn red" href="/new">Start a table</a>`;
+function setTableContent(root: HTMLElement, panel: string, seats: string) {
+  $('[data-panel]', root)!.innerHTML = panel;
+  $('[data-seats]', root)!.innerHTML = seats;
+  $('.tbl-main', root)!.classList.remove('is-loading');
+}
+
+function tableError(root: HTMLElement, html: string) {
+  setTableContent(root, html, '');
+  $('[data-sub]', root)!.textContent = '';
+  root.querySelectorAll<HTMLElement>('[aria-labelledby="table-h"], .tbl-foot').forEach((el) => (el.hidden = true));
+}
+
+function notFound(root: HTMLElement) {
+  tableError(root, `<h2 class="d">Table not found</h2><p class="note">Check the link, or start a new table.</p><a class="btn red" href="/new">Start a table</a>`);
 }
 
 async function readState(key: string): Promise<TableState | null> {
@@ -485,8 +493,7 @@ function render(ctx: Ctx) {
   $('[data-h1]', root)!.textContent = v.phase === 'final' ? 'Christmas Eve' : `Day ${v.dayNo}`;
   $('[data-sub]', root)!.textContent = v.phase === 'final' ? `${ctx.name} · Final results` : `${ctx.name} · Steals land at midnight`;
   $('[data-sub]', root)!.title = `Midnight in ${ctx.tz.replace(/_/g, ' ')}`;
-  $('[data-panel]', root)!.innerHTML = panelHtml(ctx);
-  $('[data-seats]', root)!.innerHTML = v.seats.map((s) => seatHtml(ctx, s)).join('') + openSeatsHtml(ctx);
+  setTableContent(root, panelHtml(ctx), v.seats.map((s) => seatHtml(ctx, s)).join('') + openSeatsHtml(ctx));
   const rep = $('[data-report]', root)!;
   rep.innerHTML = reportHtml(ctx);
   rep.hidden = !ctx.report;
@@ -966,18 +973,23 @@ async function exampleRefresh(ctx: Ctx) {
   if (ctx.example === 'today') return;
   const host = $(ctx.example === 'final' ? '[data-panel]' : '[data-report]', ctx.root);
   if (!host) return;
-  host.scrollIntoView({ block: 'start' });
+  // 先给竖图留出位置，避免画好后把下方的座位或早报推走。
+  const fig = document.createElement('figure');
+  fig.className = 'example-preview';
+  fig.innerHTML = `<img alt="${ctx.example === 'final' ? 'Final results image' : 'Morning report image'}" width="1080" height="1920"><figcaption>The image players share to their group chat</figcaption>`;
+  fig.style.visibility = 'hidden';
+  host.appendChild(fig);
+  // 让浏览器先画出完整布局，避免滚动和骨架替换挤在同一帧。
+  requestAnimationFrame(() => requestAnimationFrame(() => host.scrollIntoView({ block: 'start' })));
   try {
     const cv =
       ctx.example === 'final'
         ? await drawFinal({ top: `${ctx.name} · Christmas Eve`, awards: awardLines(state, ctx.names), seats: state.seats.map((s) => ({ name: s.name, gift: s.gift.type })) })
         : await drawReport(reportImageInput(ctx));
-    const fig = document.createElement('figure');
-    fig.className = 'example-preview';
-    fig.innerHTML = `<img alt="${ctx.example === 'final' ? 'Final results image' : 'Morning report image'}" width="1080" height="1920" src="${cv.toDataURL('image/png')}"><figcaption>The image players share to their group chat</figcaption>`;
-    host.appendChild(fig);
+    $<HTMLImageElement>('img', fig)!.src = cv.toDataURL('image/png');
+    fig.style.visibility = '';
   } catch {
-    /* 画不出来就不放预览 */
+    fig.remove();
   }
 }
 
@@ -998,7 +1010,7 @@ function boot() {
   const root = document.querySelector<HTMLElement>('[data-page]');
   const page = root?.getAttribute('data-page');
   if (!root) return;
-  if (page === 'table') void initTable(root).catch(() => ($('[data-panel]', root)!.innerHTML = `<p class="note">Couldn’t load this table. Refresh to try again.</p>`));
+  if (page === 'table') void initTable(root).catch(() => tableError(root, `<p class="note">Couldn’t load this table. Refresh to try again.</p>`));
   else if (page === 'new') initNew(root);
   else if (page === 'example') initExample(root);
   else if (page === 'account') initAccount(root);

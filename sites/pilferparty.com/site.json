@@ -46,7 +46,6 @@
         "sub"
       ]
     },
-    "pay_paused": true,
     "payments": [
       "stripe"
     ]
