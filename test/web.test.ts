@@ -431,13 +431,28 @@ test('开卖：积分包两档在站点设置里、定价页能直接买；全�
   }
 });
 
-test('页面脚本里没有引擎换不到的 GF 写法（站点开了「抹掉引擎特征」）', () => {
-  const script = readFileSync(join(root, 'sites/pilferparty.com/theme/script.js'), 'utf8');
-  const fix = '引擎换不到这处 GF 的名字（冒号等后面紧跟 window.GF），先把 window.GF 存进一个局部变量（如 const api = window.GF）再调用';
-  const bad: string[] = [];
-  // 引擎只换前一个字符不是这些的 window.GF / window.GFS（NOT_IN_NAME）；前面是冒号的三元写法就是这样漏掉的
-  for (const m of script.matchAll(/(^|[A-Za-z0-9_$.\-/:@#'"`])window\.GFS?\b/g)) if (m[1]) bad.push(script.slice(m.index, m.index + 30));
+// 与引擎一致：WIN = (?:window|globalThis|self)，名字后面不能再接标识符字符；前一个字符在 NOT_IN_NAME 里的不换
+function gfOffenders(code: string): string[] {
+  const out: string[] = [];
+  for (const m of code.matchAll(/(^|[A-Za-z0-9_$.\-/:@#'"`])(?:window|globalThis|self)\.GFS?(?![A-Za-z0-9_$])/g)) if (m[1]) out.push(code.slice(m.index, m.index + 30));
   // 非 window/self/globalThis 对象上的 .GF（如 w.GF）引擎同样不认
-  for (const m of script.matchAll(/(?<![A-Za-z0-9_$])(?!window\b|self\b|globalThis\b)([A-Za-z_$][\w$]*)\.GFS?\b/g)) bad.push(script.slice(m.index, m.index + 30));
-  assert.deepEqual(bad, [], fix);
+  for (const m of code.matchAll(/(?<![A-Za-z0-9_$.])(?!(?:window|globalThis|self)\.)[A-Za-z_$][\w$]*\.GFS?(?![A-Za-z0-9_$])/g)) out.push(code.slice(m.index, m.index + 30));
+  return out;
+}
+
+test('页面脚本里没有引擎换不到的 GF 写法（站点开了「抹掉引擎特征」）', () => {
+  assert.equal(gfOffenders(':self.GF.me()').length, 1);
+  assert.equal(gfOffenders(':globalThis.GFS.x').length, 1);
+  assert.equal(gfOffenders('a:window.GF.me()').length, 1);
+  assert.equal(gfOffenders('x=w.GF.me()').length, 1);
+  assert.deepEqual(gfOffenders('?window.GF.me()'), []);
+  assert.deepEqual(gfOffenders('(window.GF$)'), []);
+  assert.deepEqual(gfOffenders('const gf=window.GF;a&&window.GF?.login()'), []);
+  const script = readFileSync(join(root, 'sites/pilferparty.com/theme/script.js'), 'utf8');
+  const bad = gfOffenders(script);
+  assert.deepEqual(
+    bad,
+    [],
+    `引擎换不到这处 GF 的名字（前面紧跟冒号、点、引号等，或是 w.GF 这类别的对象）：先把 window.GF 存进局部变量（const gf = window.GF）再调用，改完 npm run build 重新打包。命中：${bad.join(' | ')}`,
+  );
 });
