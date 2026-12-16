@@ -430,3 +430,14 @@ test('开卖：积分包两档在站点设置里、定价页能直接买；全�
     assert.equal(m, null, `${f} 里还有没开卖时的字样「${m?.[0]}」：已经开卖，去掉`);
   }
 });
+
+test('页面脚本里没有引擎换不到的 GF 写法（站点开了「抹掉引擎特征」）', () => {
+  const script = readFileSync(join(root, 'sites/pilferparty.com/theme/script.js'), 'utf8');
+  const fix = '引擎换不到这处 GF 的名字（冒号等后面紧跟 window.GF），先把 window.GF 存进一个局部变量（如 const api = window.GF）再调用';
+  const bad: string[] = [];
+  // 引擎只换前一个字符不是这些的 window.GF / window.GFS（NOT_IN_NAME）；前面是冒号的三元写法就是这样漏掉的
+  for (const m of script.matchAll(/(^|[A-Za-z0-9_$.\-/:@#'"`])window\.GFS?\b/g)) if (m[1]) bad.push(script.slice(m.index, m.index + 30));
+  // 非 window/self/globalThis 对象上的 .GF（如 w.GF）引擎同样不认
+  for (const m of script.matchAll(/(?<![A-Za-z0-9_$])(?!window\b|self\b|globalThis\b)([A-Za-z_$][\w$]*)\.GFS?\b/g)) bad.push(script.slice(m.index, m.index + 30));
+  assert.deepEqual(bad, [], fix);
+});

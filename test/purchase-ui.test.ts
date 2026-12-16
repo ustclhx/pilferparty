@@ -249,7 +249,7 @@ describe('收款关着（引擎 paused.pay）：不留买不了的入口，打�
   });
   test('开确认框前重新问服务器，再验一次还能不能买，然后才开框', () => {
     const body = main.slice(main.indexOf('async function buy('));
-    const ask = body.indexOf('window.GF!.refresh()');
+    const ask = body.indexOf('gf.refresh()');
     const again = body.indexOf('!offerOpen(ctx, kind, key)', ask);
     assert.ok(ask > 0 && again > ask && body.indexOf('const d = dialog(') > again);
     const unknown = body.indexOf('if (!m?.paused) {');
