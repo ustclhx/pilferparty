@@ -430,3 +430,51 @@ test('开卖：积分包两档在站点设置里、定价页能直接买；全�
     assert.equal(m, null, `${f} 里还有没开卖时的字样「${m?.[0]}」：已经开卖，去掉`);
   }
 });
+
+// 照抄引擎 GeFeiSites/src/core/cloak.ts 的 replaceGfJs + globalLeftovers（2026-12-16 核对）：
+// 先把引擎换得掉的写法换成占位，再扫描剩下单独出现的 GF / GFS（前后不是 A-Za-z0-9_$-）。引擎改了这里要跟着改。
+const WIN = '(?:window|globalThis|self)';
+const NOT_IN_NAME = '(^|[^A-Za-z0-9_$.\\-\\/:@#\'"`])';
+const GF_DOT = new RegExp(`${NOT_IN_NAME}(?:(${WIN}\\s*\\??\\.\\s*)(GFS?)(?![A-Za-z0-9_$])|(typeof\\s+)(GFS?)(?![A-Za-z0-9_$])|(GFS?)(?=\\s*\\??\\.\\s*[A-Za-z_$]|\\[))`, 'g');
+const GF_BARE = /([(!&|=,\[;{}]|\breturn\b)(\s*)(GFS?)(?=\s*(?:[)&|;,=\]}?]|$))|(\?)(\s*)(GFS?)(?=\s*:)|(:)(\s*)(GFS?)(?=\s*[;)])/gm;
+const GF_INDEX = new RegExp(`(${WIN}\\s*(?:\\?\\.)?\\[\\s*)(['"])(GFS?)\\2(\\s*\\])`, 'g');
+const GF_IN = new RegExp(`(['"])(GFS?)\\1(\\s+in\\s+${WIN}(?![A-Za-z0-9_$]))`, 'g');
+
+function gfOffenders(js: string): string[] {
+  const A = '\u0001';
+  const B = '\u0002';
+  const to = (n: string) => (n === 'GFS' ? B : A);
+  const done = js
+    .replace(GF_DOT, (_all, pre: string, win: string | undefined, a: string | undefined, ty: string | undefined, b: string | undefined, c: string | undefined) => `${pre}${win || ty || ''}${to((a || b || c)!)}`)
+    .replace(GF_BARE, (_all, ...g: (string | undefined)[]) => {
+      const at = g[0] !== undefined ? 0 : g[3] !== undefined ? 3 : 6;
+      return `${g[at]}${g[at + 1]}${to(g[at + 2]!)}`;
+    })
+    .replace(GF_INDEX, (_all, open: string, q: string, n: string, close: string) => `${open}${q}${to(n)}${q}${close}`)
+    .replace(GF_IN, (_all, q: string, n: string, rest: string) => `${q}${to(n)}${q}${rest}`);
+  const out: string[] = [];
+  for (const m of done.matchAll(/(?<![A-Za-z0-9_$-])GFS?(?![A-Za-z0-9_$-])/g)) {
+    out.push(done.slice(Math.max(0, m.index - 20), m.index + 20).split(A).join('GF').split(B).join('GFS'));
+  }
+  return out;
+}
+
+test('页面脚本里没有引擎换不到的 GF 写法（站点开了「抹掉引擎特征」）', () => {
+  assert.equal(gfOffenders(':self.GF.me()').length, 1);
+  assert.equal(gfOffenders(':globalThis.GFS.x').length, 1);
+  assert.equal(gfOffenders('a:window.GF.me()').length, 1);
+  assert.equal(gfOffenders('x=w.GF.me()').length, 1);
+  assert.equal(gfOffenders('window.parent.GF.me()').length, 1);
+  assert.equal(gfOffenders('const {GF:api}=window').length, 1);
+  assert.deepEqual(gfOffenders('"w.GF-token"'), []);
+  assert.deepEqual(gfOffenders('?window.GF.me()'), []);
+  assert.deepEqual(gfOffenders('(window.GF$)'), []);
+  assert.deepEqual(gfOffenders('const gf=window.GF;a&&window.GF?.login()'), []);
+  const script = readFileSync(join(root, 'sites/pilferparty.com/theme/script.js'), 'utf8');
+  const bad = gfOffenders(script);
+  assert.deepEqual(
+    bad,
+    [],
+    `引擎换不到这处 GF 的名字（冒号等后面紧跟 window.GF、window.parent.GF、w.GF、解构取 GF 等）：先把 window.GF 存进局部变量（const gf = window.GF）再调用，改完 npm run build 重新打包。命中：${bad.join(' | ')}`,
+  );
+});

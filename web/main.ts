@@ -442,10 +442,12 @@ async function refresh(ctx: Ctx) {
   ctx.view = view;
   ctx.names = namer(state, Object.fromEntries(view.seats.filter((s) => s.entry).map((s) => [s.entry!, s.name])));
   ctx.report = reportDay && reportDay !== state?.day && /^\d{8}$/.test(reportDay) ? await readState(`${ctx.id}-${reportDay}`) : state;
-  if (ctx.me.member && window.GF) {
+  const gf = ctx.me.member && window.GF;
+  if (gf) {
     try {
       // GF.me() 整页只问一次服务器；再次刷新要重新问，余额和收款开关才是现在的
-      setAccount(ctx, await (ctx.credits !== null && window.GF.refresh ? window.GF.refresh() : window.GF.me()));
+      // 先存进局部变量：引擎输出时只换得到前面不是冒号的 window.GF，三元里冒号后面的换不到
+      setAccount(ctx, await (ctx.credits !== null && gf.refresh ? gf.refresh() : gf.me()));
     } catch {
       /* 余额拿不到就不显示 */
     }
@@ -817,12 +819,13 @@ async function buy(ctx: Ctx, kind: ExtraKind) {
     await refresh(ctx);
     return;
   }
-  const signedIn = !!window.GF && !!ctx.me.member;
+  const signedIn = !!ctx.me.member && !!window.GF;
   if (signedIn) {
     // 等服务器回话时挡住连点（否则慢网会弹出两个确认框）
     if (ctx.busy) return;
     ctx.busy = true;
-    const m = await (window.GF!.refresh ? window.GF!.refresh() : window.GF!.me()).catch(() => null);
+    const gf = window.GF!;
+    const m = await (gf.refresh ? gf.refresh() : gf.me()).catch(() => null);
     ctx.busy = false;
     // 没问到（断网、服务器忙）：引擎不报错，只回没有 paused 的状态。不拿旧余额开框，请他再试
     if (!m?.paused) {
